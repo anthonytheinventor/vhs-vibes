@@ -3333,7 +3333,9 @@ struct HiFiPath
     // overtones above 22 kHz (Drive at 100 % into Rec Level 100 %), and its mean clipped peaks that
     // were never there: up to 5 dB more fold-back than the plain clamp of 1.7. The step alone
     // overshoots less there but more on a single loud tone; halfway, neither case is worse than
-    // in 1.7 (within 0.4 dB).
+    // in 1.7 (within 0.4 dB). Each channel takes the mean only where its own path reaches the limit:
+    // the other one keeps the sound itself (the mean in both changed a quiet channel whenever the
+    // loud one clipped, some -47 dBFS of it).
     template <bool adaa = false> Stereo process(Stereo x)
     {
         if (n == 0) tick();
@@ -3356,7 +3358,11 @@ struct HiFiPath
             const Stereo p = kHfChordIn * y - kHfChordRho * limP;
             const Stereo h = 0.5f * (y - limY), a = 0.5f * (p + y + h), b = 0.5f * (limP + y - h);
             limP = p; limY = y;
-            if (__builtin_expect(anyPast(a, b, kHfClip), 0)) y = clampPast(a, b, kHfClip);
+            if (__builtin_expect(anyPast(a, b, kHfClip), 0))
+            {
+                const Stereo m = clampPast(a, b, kHfClip);
+                y = vmax(vabs(a), vabs(b)) > kHfClip ? m : y;
+            }
         }
         else y = vclamp(y, kHfClip);
         // the tape, then playback, and the dropout canceller's hold
@@ -4451,7 +4457,7 @@ public:
             const float r = inR != nullptr ? inR[i] : l;
             if (tick) inPeak_ = std::fabs(l) + std::fabs(r);   // the meters look at one sample in 16
             Stereo x = stereo(l, r);
-            inSum += x;                                        // see the end of process()
+            inSum += vabs(x);                                  // see the end of process()
             if (breathOn_) inMax_ = vmax(inMax_, vabs(x));     // what the noise reduction hears
             // The six ramps step only while one of them moves (rampMoving_, see controlTick).
             // Standing still each would add an increment of 0, which leaves its value as it is.
@@ -4838,9 +4844,10 @@ public:
                                                       : framesWith<false>(ctx.numFrames, inL, inR, outL, outR);
 
         // A NaN or an infinity from the host would go round in the filters for ever (and Slew
-        // can turn one into a stuck silence that looks healthy). The sum of the input shows
-        // either: such a block comes out silent and the next one starts clean.
-        if (!(std::fabs(inSum[0] + inSum[1]) < 1.0e30f))
+        // can turn one into a stuck silence that looks healthy). The sum of the input's size shows
+        // either: such a block comes out silent and the next one starts clean. (The size: a sum of
+        // the samples themselves let +1e37 and -1e37 cancel, and the filters overflowed after it.)
+        if (!(inSum[0] + inSum[1] < 1.0e30f))
         {
             std::memset(outL, 0, sizeof(float) * (size_t)ctx.numFrames);
             if (outR != nullptr) std::memset(outR, 0, sizeof(float) * (size_t)ctx.numFrames);

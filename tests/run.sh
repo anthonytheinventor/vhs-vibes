@@ -12,7 +12,7 @@ if [ ! -f "$FRAMEWORK/mpc_plugin.h" ]; then
   exit 2
 fi
 status=0
-for t in host_test mix_test v14_test nr_test tape_test v152_test mic_test agc_test hq_test deck_test levels_test; do
+for t in host_test mix_test v14_test nr_test tape_test v152_test mic_test agc_test hq_test stereo_test deck_test levels_test; do
   echo "===== $t ====="
   if ! zig c++ -O2 -std=c++17 -pthread -I "$FRAMEWORK" "$HERE/$t.cpp" -o "$OUT/$t" 2> "$OUT/$t.log"; then
     grep -E "error" -A6 "$OUT/$t.log" | head -30
@@ -126,6 +126,6 @@ else
   for s in state160.bin state140.bin nrclip170.bin; do [ -s "$OUT/$s" ] && olds="$olds $OUT/$s"; done
   "$OUT/hyst_test" $olds || status=1
 fi
-# host_test, mix_test, v14_test, nr_test, tape_test, v152_test, mic_test, agc_test, hq_test, ab14_test, hifi_test, visual_test, azimuth_test, readout_test, nrclip_test and hyst_test end with PASS or FAIL;
+# host_test, mix_test, v14_test, nr_test, tape_test, v152_test, mic_test, agc_test, hq_test, stereo_test, ab14_test, hifi_test, visual_test, azimuth_test, readout_test, nrclip_test and hyst_test end with PASS or FAIL;
 # deck_test and levels_test print measurements to read.
 exit $status
