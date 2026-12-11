@@ -193,9 +193,11 @@ PAGES = [
         ("", "", ["Mic Model", None, None, None]),
     ]},
     {"name": "DECK", "jp": "デッキ", "file": "bg_deck.png", "blocks": [
-        ("AGC", "オートゲイン", ["Deck On", "AGC", "AGC Model", None]),
+        # (GPU Vibes) the look's three buttons in the AGC block's free cell, under a half header of their own:
+        # GLOBAL's last cell takes the GPU Vibes switch, and the two cannot both fit there
+        ([("AGC", "オートゲイン", 0, 3), ("LOOK", "ルック", 3, 4)], "", ["Deck On", "AGC", "AGC Model", "Vibe Look"]),
         ("ALIGNMENT", "アライメント", ["Tracking", "Breathing", "Drift", "Azimuth"]),
-        ("GLOBAL", "グローバル", ["Animation", "Visual Vibes", "HQ", None]),
+        ("GLOBAL", "グローバル", ["Animation", "Visual Vibes", "HQ", "GPU Vibes"]),
         # (1.8) two half headers: the linear track's Hysteresis over the left two cells, NR over the right two
         # (B-Type NR's four buttons stacked in one cell, then its Clipper)
         ([("LINEAR", "リニア", 0, 2), ("NR", "ノイズリダクション", 2, 4)], "", ["Hysteresis", None, "B-Type NR", "NR Clipper"]),
@@ -221,6 +223,8 @@ BIPOLAR = {"Tilt", "Lows", "Mic Gain"}
 # The 16 parameters on the knobs in Program (track) Q-Link mode, Q-Link 1..16.
 PROGRAM_QLINKS = ["Warp", "Flutter", "Wow", "Flutter 2", "Drive", "Slew", "Comp", "Hi Cut",
                   "Hiss", "Crackle", "Hum", "Noise", "Hi Sat", "Dropouts", "Mix", "Output"]
+# Screen settings, not sound: on the page, but on no Q-Link (their cell's Q-Link is left unassigned)
+NO_QLINK = {"GPU Vibes", "Vibe Look"}
 
 # Modes: a step of MODE_PARAM that gives some knobs another job. While the switch sits on a mode's step,
 # those knobs are drawn in the mode's colours (arc and pointer), their caption is shown in the mode's
@@ -291,6 +295,7 @@ DIM_GROUPS = {   # power switch -> the controls it governs (Azimuth is on the DE
     "Deck On": {"AGC", "AGC Model", "Tracking", "Breathing", "Drift"},
     "Animation": {"Visual Vibes"},
     "B-Type NR": {"NR Clipper"},
+    "GPU Vibes": {"Vibe Look"},
 }
 # ... and the ones a switch governs only in their plain look, not while a mode has taken them over. Outside
 # Hi-Fi on, Breathing only moves the hiss and the head buzz (controlTick), so it does nothing with the
@@ -470,6 +475,7 @@ SEGMENTS = {
     # with 4 px between them in the cell's 108 px below the caption (28 .. 136)
     "B-Type NR": ((130, 24), [(5, 28), (5, 56), (5, 84), (5, 112)], ["OFF", "REC", "PLAY", "ON"]),
     "Hysteresis": ((130, 40), [(5, 28), (5, 74)], ["OFF", "ON"]),   # (1.8) two stacked, as AGC Model and Mic Model
+    "Vibe Look": ((130, 32), [(5, 28), (5, 66), (5, 104)], ["SUNSET DRIVE", "NEON CITY", "WORN TAPE"]),   # (GPU Vibes) as Sat Type
 }
 # (1.8) What a button costs the CPU, drawn into its art as small bars beside the caption (none, one):
 # a cost marker, in the caption's own color, not a warning
@@ -1008,6 +1014,108 @@ FX_STRIPS = [("haze.png", HAZE_PARAM, "haze", FX_BOX), ("snow.png", SNOW_PARAM, 
              ("head.png", HEAD_PARAM, "head", HEAD_BOX), ("streak.png", STREAK_PARAM, "streak", FX_BOX)]
 
 
+# --------------------------------------------------------------------------------------------
+# GPU Vibes (experimental, src/vv_screen.h): while it is on, a black canvas over the sticker's picture
+# (the film strips under it), which the plugin's drawing thread finds on the MPC's screen and shows the
+# GPU picture over. Its first and last columns are marker columns in near-black colors of this plugin's
+# own, alternating row by row; in its top left corner a page pixel (which page is up: its words) and a
+# tag pixel (Screen Tag: whose page it is). The colors and the place are the plugin's constants, read from
+# its source so the two cannot disagree. The page words go to Content/gpu_titles.bin for the GPU to draw.
+# --------------------------------------------------------------------------------------------
+GPU_PARAM, TAG_PARAM = "GPU Vibes", "Screen Tag"
+GPU_BOX = FX_BOX                   # the canvas inside the sticker, marker columns included (334 x 182)
+SCREEN_DY = 110                    # the plugin's tab starts this far down the MPC's screen
+GPU_BIT = 16                       # a 1 bit in a page or tag pixel (the plugin reads 8..24 as 1, 0..6 as 0)
+GPU_SOURCE = os.path.join(PROJECT, "src", "vv_screen.h")
+GPU_VIBES = os.path.join(PROJECT, "src", "vv_vibes.h")
+TITLES_BIN = os.path.join(PROJECT, "Content", "gpu_titles.bin")
+
+
+def gpu_constants():
+    """The canvas's place and marker colors from src/vv_screen.h, checked against the skin's geometry."""
+    with open(GPU_SOURCE, "r", encoding="utf-8") as fh:
+        k = {m.group(1): int(m.group(2), 0) for m in
+             re.finditer(r"\b(kCanvasX|kCanvasY|kMarkLA|kMarkLB|kMarkRA|kMarkRB)\s*=\s*(0x[0-9A-Fa-f]+|\d+)", fh.read())}
+    with open(GPU_VIBES, "r", encoding="utf-8") as fh:
+        k.update({m.group(1): int(m.group(2)) for m in re.finditer(r"\b(kW|kH)\s*=\s*(\d+)", fh.read())})
+    want = {"kCanvasX": STICKER[0] + GPU_BOX[0] + 1, "kCanvasY": STICKER[1] + GPU_BOX[1] + SCREEN_DY,
+            "kW": GPU_BOX[2] - GPU_BOX[0] - 2, "kH": GPU_BOX[3] - GPU_BOX[1]}
+    for n, v in want.items():
+        if k.get(n) != v:
+            sys.exit("make_skin: %s is %s in the plugin's source but the skin's canvas needs %d" % (n, k.get(n), v))
+    for n in ("kMarkLA", "kMarkLB", "kMarkRA", "kMarkRB"):
+        if n not in k:
+            sys.exit("make_skin: %s not found in %s" % (n, GPU_SOURCE))
+    return k
+
+
+def hex_rgb(v):
+    return ((v >> 16) & 255, (v >> 8) & 255, v & 255)
+
+
+def code_rgb(n):
+    """A page or tag number as a pixel: red bit 0, green bit 1, blue bit 2."""
+    return tuple(GPU_BIT if n >> b & 1 else 0 for b in range(3))
+
+
+def make_gpu_canvas(k):
+    """The canvas: black inside the paper border (the GPU picture is see-through where it is black, so the
+    border's rounded corners stay the skin's), the two marker columns over its whole height."""
+    w, h = GPU_BOX[2] - GPU_BOX[0], GPU_BOX[3] - GPU_BOX[1]
+    im = sticker_art().crop(GPU_BOX).convert("RGB")
+    inside = inside_mask().crop(GPU_BOX).point(lambda v: 255 if v >= 128 else 0)
+    im.paste((0, 0, 0), (0, 0, w, h), inside)
+    for y in range(h):
+        im.putpixel((0, y), hex_rgb(k["kMarkLA"] if y % 2 == 0 else k["kMarkLB"]))
+        im.putpixel((w - 1, y), hex_rgb(k["kMarkRA"] if y % 2 == 0 else k["kMarkRB"]))
+    return im
+
+
+def gpu_page_file(number):
+    return "gpu_page_%d.png" % number
+
+
+def gpu_images(k):
+    """file -> image: the canvas, the five page pixels and the tag pixel's strip (frame n = tag n, 0: none)."""
+    out = {"gpu_canvas.png": make_gpu_canvas(k)}
+    for n in range(1, len(PAGES) + 1):
+        out[gpu_page_file(n)] = Image.new("RGB", (1, 1), code_rgb(n))
+    out["gpu_tag.png"] = stack([Image.new("RGBA", (1, 1), code_rgb(t) + (255,)) for t in range(8)])
+    return out
+
+
+def gpu_entries(number, params):
+    """The canvas and its two pixels, shown only while GPU Vibes is on (over the sticker's film strips)."""
+    on = [power_handle(GPU_PARAM, True, params)]
+    x0, y0 = STICKER[0] + GPU_BOX[0], STICKER[1] + GPU_BOX[1]
+    canvas = G.obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", "gpu_canvas.png"))
+    page = G.obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", gpu_page_file(number)))
+    tag = G.obj(("version", 2), ("imageType", "FilmStrip"), ("colour", "0"), ("image", "gpu_tag.png"),
+                ("numFrames", 8), ("handleName", params[TAG_PARAM].handle))
+    return [G.entry("gpu canvas", "Image", canvas, "%d %d %d %d" % sticker_bounds(GPU_BOX), "No", "Show", "Always", invalidating=on),
+            G.entry("gpu page", "Image", page, "%d %d 1 1" % (x0 + 2, y0), "No", "Show", "Always", invalidating=on),
+            G.entry("gpu tag", "Image", tag, "%d %d 1 1" % (x0 + 3, y0), "No", "Show", "Always", invalidating=on)]
+
+
+def write_titles():
+    """Content/gpu_titles.bin: each page's words over the GPU picture (the canvas inside its markers),
+    premultiplied RGBA, only the part they cover (the format: src/vv_screen.h, Titles)."""
+    import struct
+    w, h = GPU_BOX[2] - GPU_BOX[0] - 2, GPU_BOX[3] - GPU_BOX[1]
+    box = (GPU_BOX[0] + 1, GPU_BOX[1], GPU_BOX[0] + 1 + w, GPU_BOX[1] + h)
+    out = bytearray(b"VVGT") + struct.pack("<4H", 1, len(PAGES), w, h)
+    for n, page in enumerate(PAGES, 1):
+        layer = words_layer(page, n).crop(box)
+        bb = layer.getchannel("A").getbbox() or (0, 0, 1, 1)
+        part = layer.crop(bb)
+        r, g, b, a = part.split()
+        r, g, b = (ImageChops.multiply(c, a) for c in (r, g, b))
+        out += struct.pack("<4H", bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1]) + Image.merge("RGBA", (r, g, b, a)).tobytes()
+    os.makedirs(os.path.dirname(TITLES_BIN), exist_ok=True)
+    with open(TITLES_BIN, "wb") as fh:
+        fh.write(out)
+
+
 def decor(img, box, jp):
     """Fill an empty stretch of the face label: huge faint katakana and a few 80s shapes."""
     x0, y0, x1, y1 = box
@@ -1469,6 +1577,7 @@ def build_tui(params):
         bg = G.obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", page["file"]))
         children = [G.entry("background", "Image", bg, "0 0 %d %d" % (W, H), "No", "Show", "Always")]
         children += animation_entries(page, ti + 1, params)
+        children += gpu_entries(ti + 1, params)
         for m in MODES:
             for b, i, span, name in iter_controls(page):
                 if mode_has(m, name):
@@ -1539,7 +1648,8 @@ def build_qlinks(params):
     for ti, page in enumerate(PAGES):
         assigned = {}
         for b, i, _, name in iter_controls(page):
-            assigned[first[b] + i] = params[name].index
+            if name not in NO_QLINK:
+                assigned[first[b] + i] = params[name].index
         qmap = G.Obj(("Q-Link %d" % q, assigned.get(q, -1)) for q in range(1, 17))
         entries.append(G.obj(("Tab", ti + 1), ("SubTab", 1), ("Bank Direction", "RowTopDown"), ("Q-Links", qmap)))
     program = G.Obj(("Q-Link %d" % (q + 1), params[n].index) for q, n in enumerate(PROGRAM_QLINKS))
@@ -1751,7 +1861,7 @@ def main():
     for name in METERS:
         if name not in params:
             sys.exit('make_skin: the plugin has no "%s" parameter (needed for the animation)' % name)
-    missing = [p.name for p in plist if p.name not in shown and p.name not in METERS]
+    missing = [p.name for p in plist if p.name not in shown and p.name not in METERS and p.name != TAG_PARAM]
     if missing:
         print("make_skin: NOTE: parameters not on any page: " + ", ".join(missing))
 
@@ -1813,6 +1923,11 @@ def main():
     for n, page in enumerate(PAGES, 1):
         images[title_file(page)] = words_layer(page, n).crop(title_box(page, n))
     images.update(make_fx_strips())
+    for name in (GPU_PARAM, TAG_PARAM):
+        if name not in params:
+            sys.exit('make_skin: the plugin has no "%s" parameter (needed for GPU Vibes)' % name)
+    images.update(gpu_images(gpu_constants()))
+    write_titles()
     for fname, im in images.items():
         im.save(os.path.join(SKINS, fname), optimize=True)
 

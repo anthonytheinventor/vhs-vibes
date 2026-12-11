@@ -166,6 +166,7 @@
 #include <vector>
 
 #include "hysteresis_tables.h"   // (1.8) the tape hysteresis recorder's tables (see hysteresis.h)
+#include "vv_screen.h"           // GPU Vibes (experimental): the page sticker's picture drawn by the GPU
 
 using namespace mpc::dsp;
 
@@ -291,11 +292,23 @@ enum ParamIndex
                    //        instance) acts only on sudden jumps, as the chips do; 50 % is the level of every
                    //        version before 1.8 (where an older state loads); every program has 0 % but Stereo Rental and Wrong Switch (50 %);
                    //        100 % well below it. A read-out in % alone. Nothing while B-Type NR is Off.
+    // ---- GPU Vibes (experimental; see vv_screen.h). Screen settings, not sound: none of them is read by
+    // the audio path (they lie past kNumSound), none is automatable, and a program leaves them alone
+    // (holdSwitches). Off in a new instance, in an older state and in every program.
+    kGpuVibes,     // bool   draws the page sticker's picture with the MPC's GPU, in motion (Off: the film strips)
+    kVibeLook,     // choice the GPU picture's look: Sunset Drive / Neon City / Worn Tape
+    kScreenTag,    // choice this instance's tag on the screen ("-", 1..7): set by the plugin itself while GPU
+                   //        Vibes is on, so the drawing thread can tell whose page is up (the skin shows it as
+                   //        a pixel in the canvas's corner). Not for the user: on no page and no Q-Link.
     kNumParams
 };
+// The parameters the sound reads (all of them up to and including NR Clipper): the audio thread's
+// per-block look at the parameters covers these alone, so the GPU Vibes settings cost it nothing.
+constexpr int kNumSound = kClipper + 1;
 
 // The meters are not settings.
-inline bool isSetting(int i) { return i != kVisReel && i != kVisLevel && (i < kVisSnow || i > kVisHaze); }
+// Nor is GPU Vibes' screen tag, which the plugin itself sets (see kScreenTag).
+inline bool isSetting(int i) { return i != kVisReel && i != kVisLevel && (i < kVisSnow || i > kVisHaze) && i != kScreenTag; }
 // Frames in the skin's film strips (tools/make_skin.py reads these lines: one plain number each).
 constexpr int kReelFrames  = 24;           // the reel hubs, and the grid's scroll in each wobble step
 constexpr int kLevelFrames = 16;           // the sun's level, in each of its colours
@@ -3467,13 +3480,25 @@ public:
         // (the name "NR Clipper": what the host lists, assigns to a Q-Link and automates; the skin's caption
         // stays CLIPPER under its NR header. A state keeps the id, so a state saved as "Clipper" loads the same.)
         addParam(floatParam ("clipper",    "NR Clipper",   0.0f, 100.0f, 0.0f, "%", 0));
+        // GPU Vibes (experimental, see kGpuVibes): screen settings, never automated
+        {
+            Param gpu = boolParam("gpu_vibes", "GPU Vibes", false);
+            gpu.automatable = false;
+            addParam(gpu);
+            Param look = choiceParam("vibe_look", "Vibe Look", {"Sunset Drive", "Neon City", "Worn Tape"}, 0);
+            look.automatable = false;
+            addParam(look);
+            Param tag = choiceParam("screen_tag", "Screen Tag", {"-", "1", "2", "3", "4", "5", "6", "7"}, 0);
+            tag.automatable = false;
+            addParam(tag);
+        }
 
         if (numParams() != kNumParams) mpc::log("VHSVibes: parameter count mismatch");
 
         // The MPC shows only the value text, never the unit, so the unit is written into the
         // text by formatValue() below. Remember each unit and clear the separate label so no
         // host shows it twice.
-        for (int i = 0; i < numParams() && i < kNumParams; ++i)
+        for (int i = 0; i < numParams() && i < kNumSound; ++i)
         {
             const std::string& u = params_[(size_t)i].unit;
             units_[i] = u == "%" ? 1 : u == "dB" ? 2 : u == "Hz" ? 3 : u == "ms" ? 4 : u == "rpm" ? 5 : 0;
@@ -3481,6 +3506,7 @@ public:
         }
 
         addPrograms();
+        gpuSource_.p = this;
         hy_.reset(new hys::Stage());   // (1.8) the hysteresis recorder: made here once and never again
 
         // The delay lines have fixed sizes, so they are made here once and never again.
@@ -3508,6 +3534,7 @@ public:
         }
         quitCv_.notify_all();
         if (notifier_.joinable()) notifier_.join();
+        screen_.stop();     // GPU Vibes' drawing thread, after the helper that starts it (it reads the parameters)
     }
 
     // Suspended (or closing): the notifier thread stops talking to the host until the plugin
@@ -3540,13 +3567,13 @@ public:
     }
 
     // A program is about to be chosen: it takes over the Animation, HQ and Visual Vibes switches
-    // as they stand, so they do not move. The picture effects' meters (1.7) likewise: a program
+    // (and GPU Vibes' three settings) as they stand, so they do not move. The picture effects' meters (1.7) likewise: a program
     // never moves what the picture shows. (The host's thread, the same one that then loads the program.)
     void holdSwitches(int program)
     {
         if (program < 0 || program >= (int)programs_.size()) return;
         std::vector<float>& v = programs_[(size_t)program].plainValues;
-        for (int i : {(int)kAnimate, (int)kHq, (int)kVisualVibes}) v[(size_t)i] = get(i);
+        for (int i : {(int)kAnimate, (int)kHq, (int)kVisualVibes, (int)kGpuVibes, (int)kVibeLook, (int)kScreenTag}) v[(size_t)i] = get(i);
         for (int i = kVisSnow; i <= kVisHaze; ++i) v[(size_t)i] = get(i);
     }
 
@@ -3841,7 +3868,7 @@ private:
         nrEnc_.reset(); nrDec_.reset();
         resetTape();
 
-        for (int i = 0; i < kNumParams; ++i) lastNorm_[i] = getNormalised(i);
+        for (int i = 0; i < kNumSound; ++i) lastNorm_[i] = getNormalised(i);
         readParams(gAll);
         az_.reset(0x0a21b07du); azRun_ = false;   // (it starts at the first tick, see controlTick)
         nrEncMix_ = nrEncOn_ ? 1.0f : 0.0f; nrDecMix_ = nrDecOn_ ? 1.0f : 0.0f;
@@ -4754,11 +4781,11 @@ public:
         // fade-out had begun.
         if (fadeOut_ == 0 && !resetNextTick_ && (load & (kLoadEvent - 1u)) == 0)
         {
-            float seen[kNumParams];
+            float seen[kNumSound];
             uint32_t dirty = 0, moved = 0;
             // Most blocks nothing was written: the values are read and compared as bits first
             // (one pass, no branches), and looked at one by one only when one of them differs.
-            for (int i = 0; i < kNumParams; ++i)
+            for (int i = 0; i < kNumSound; ++i)
             {
                 seen[i] = getNormalised(i);
                 uint32_t a, b;
@@ -4766,7 +4793,7 @@ public:
                 moved |= a ^ b;
             }
             if (moved != 0)
-                for (int i = 0; i < kNumParams; ++i)
+                for (int i = 0; i < kNumSound; ++i)
                 {
                     const float v = seen[i];
                     // A Q-Link turned across a switch sends every value on the way: only a change
@@ -4847,7 +4874,77 @@ public:
         visLinear_ = linear;
         visDrops_.store(dropEvents_ + hifiPath_.drops, std::memory_order_relaxed);
         visLost_.store(lostEvents_ << 1 | (linear || (fbState_ >= 1 && fbState_ <= 3) ? 1u : 0u), std::memory_order_relaxed);
+        // GPU Vibes (experimental): only while it draws, the few values its picture follows besides
+        // (publishGpu). Off, this load is all it costs.
+        if (gpuOn_.load(std::memory_order_relaxed)) publishGpu(outL, outR, ctx.numFrames);
     }
+
+    // GPU Vibes' look at the sound (the audio thread, only while it draws): the gain the AGC gives the
+    // sound now, the drift's gain, the reel's speed, and the output at half the rate into a ring (for the
+    // picture's bands, spectrum and beats). Stores only: it reads the sound's state and changes none of it.
+    void publishGpu(const float* outL, const float* outR, int n)
+    {
+        const float simple = agcActive_ ? agcGain_ : 1.0f;
+        const float modeled = agcMRun_ ? agcm_.a : 1.0f;
+        gpuAgc_.store(simple + (modeled - simple) * agcB_, std::memory_order_relaxed);
+        gpuEdge_.store(edgeActive_ ? edgeGain_ : 1.0f, std::memory_order_relaxed);
+        gpuSpin_.store(spin_, std::memory_order_relaxed);
+        gpuSpinOn_.store(inEnv_ > 0.003f || playing_, std::memory_order_relaxed);
+        gpuSr2_.store(0.5f * sr_, std::memory_order_relaxed);
+        uint32_t h = gpuHead_;
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = outR != nullptr ? 0.5f * (outL[i] + outR[i]) : outL[i];
+            if (gpuOdd_) { gpuRing_.v[h & (gv::Ring::kSize - 1)].store(0.5f * (gpuHalf_ + x), std::memory_order_relaxed); ++h; }
+            else gpuHalf_ = x;
+            gpuOdd_ = !gpuOdd_;
+        }
+        gpuHead_ = h;
+        gpuRing_.head.store(h, std::memory_order_release);
+    }
+
+    // What GPU Vibes' drawing thread reads (vv_screen.h Source): the settings, and what the audio thread
+    // published. Any thread: atomic loads only.
+    void gpuControls(gv::Controls& c) const
+    {
+        c.anim = getBool(kAnimate); c.vv = getBool(kVisualVibes); c.wobOn = getBool(kWobbleOn); c.noiseOn = getBool(kNoiseOn);
+        c.satOn = getBool(kSatOn); c.chorus = getBool(kChorusOn); c.mic = getBool(kMicOn); c.mono = getBool(kMono);
+        c.deckOn = getBool(kDeckOn);
+        c.sat = getInt(kSatType); c.nr = getInt(kNr); c.look = getInt(kVibeLook);
+        c.hifiTakeover = c.satOn && c.sat == 2;   // (Hi-Fi's FM path makes the crackle then: see controlTick)
+        c.warp = get(kWarp); c.flut = get(kFlutter); c.wow = get(kWow); c.flut2 = get(kFlutter2);
+        c.rpm = get(kRpm); c.flutHz = get(kFlutRate); c.wowHz = get(kWowRate); c.shape = get(kShape);
+        c.noise = get(kNoise); c.headBuzz = get(kHeadBuzz); c.hicut = get(kHiCut); c.drive = get(kDrive);
+        c.tilt = get(kTone); c.slew = get(kWear); c.comp = get(kComp); c.loSat = get(kLoSat); c.hiSat = get(kHiSat);
+        c.scrape = get(kScrape); c.azi = get(kAzimuth); c.hum = get(kHum); c.buzz = get(kBuzz); c.crackle = get(kCrackle);
+        c.whistle = get(kWhistle); c.agc = get(kAgc); c.hicut2 = get(kHiCut2); c.choMix = get(kChoMix); c.mix = get(kMix);
+    }
+    void gpuSignals(gv::Signals& s) const
+    {
+        s.reel = visReel_.load(std::memory_order_relaxed);
+        s.env = visLevel_.load(std::memory_order_relaxed);
+        // the hiss as the Hiss knob's percent at Noise 50 % would make it (its RMS goes with the square of both)
+        const float hiss = visHiss_.load(std::memory_order_relaxed);
+        s.hissPct = 100.0f * std::sqrt(maxf(hiss, 0.0f) / (0.533f * 0.10f * kNoiseMaster * 0.25f));
+        s.head = visHead_.load(std::memory_order_relaxed);
+        s.drops = visDrops_.load(std::memory_order_relaxed);
+        s.lost = visLost_.load(std::memory_order_relaxed);
+        s.agcGain = gpuAgc_.load(std::memory_order_relaxed);
+        s.edgeGain = gpuEdge_.load(std::memory_order_relaxed);
+        s.spin = gpuSpin_.load(std::memory_order_relaxed);
+        s.spinOn = gpuSpinOn_.load(std::memory_order_relaxed);
+        s.sr2 = maxf(4000.0f, gpuSr2_.load(std::memory_order_relaxed));
+    }
+    bool gpuAudio(float* out, int n) const
+    {
+        if (!gpuOn_.load(std::memory_order_relaxed) || n > gv::Ring::kSize - 256) return false;
+        gpuRing_.read(out, n);
+        return true;
+    }
+    // The host turned GPU Vibes on (vhsSetParameter): the user's own switch-on, not a project's or a
+    // program's, so a canvas that never shows may end in a give-up (see vv_screen.h). Any thread.
+    void gpuSwitchedOn() { gpuByHand_.store(true, std::memory_order_relaxed); }
+    void gpuForgetHand() { gpuByHand_.store(false, std::memory_order_relaxed); }
 
     // The Split knob as bias: 0 at its default (2.5 kHz, normalised 0.68468), -1 at the bottom
     // (too little), +1 at the top (too much).
@@ -4860,7 +4957,7 @@ public:
     // Value text with its unit, at most 8 characters: "25 %", "+3.0 dB", "9.0 kHz", "0.55 Hz".
     bool formatValue(int index, float v, std::string& out) override
     {
-        if (index < 0 || index >= kNumParams || !isSetting(index) || param(index).kind != mpc::Param::Kind::Float) return false;
+        if (index < 0 || index >= kNumSound || !isSetting(index) || param(index).kind != mpc::Param::Kind::Float) return false;
         if (units_[index] == 0 && index != kTone && index != kAzimuth) return false;
         char buf[32];
         // Azimuth: the tilt itself, in minutes of arc (a plain apostrophe: the MPC's fonts may lack the prime)
@@ -5729,6 +5826,7 @@ private:
         // started_: doReset can set started_ for a moment while a suspend comes in.)
         auto speaking = [this] { return started_.load() && !suspended_.load(); };
         bool unshown = false;    // a meter set silently, or the knobs to be drawn, and no redraw request sent since
+        bool gpuHid = false;     // GPU Vibes' canvas hid the picture's meters at the last look
         int knobLooks = 0;       // looks left in which a knob counts as moving
         auto show = [&](int i, int frame, int frames, int& last)
         {
@@ -5760,6 +5858,40 @@ private:
             }
             if (knobMoved_.exchange(false, std::memory_order_relaxed)) knobLooks = kKnobLooks;
             else if (knobLooks > 0) --knobLooks;
+
+            // GPU Vibes (experimental, vv_screen.h): the drawing thread starts when the switch goes on
+            // and pauses when it goes off. When it gives up, the switch goes off, as if the user had
+            // turned it off: the skin hides the canvas and the film strips come back.
+            bool gpuLive = getBool(kGpuVibes);
+            if (gpuLive && screen_.failed())
+            {
+                setNormalised(kGpuVibes, 0.0f);
+                notifyHostParameterChanged(kGpuVibes);
+                gpuLive = false;
+            }
+            const bool byHand = gpuByHand_.exchange(false, std::memory_order_relaxed);
+            if (gpuLive && (!screen_.on() || screen_.unowned())) screen_.start(&gpuSource_, byHand);
+            if (!gpuLive && (screen_.on() || screen_.failed())) screen_.pause();
+            gpuOn_.store(gpuLive && screen_.on() && !screen_.failed(), std::memory_order_relaxed);
+            {
+                // this instance's tag on the screen (the skin shows it in the canvas's corner): "-" while off
+                const int tag = gpuLive ? screen_.tag() : 0;
+                if (getInt(kScreenTag) != tag)
+                {
+                    setNormalised(kScreenTag, (float)tag / 7.0f);
+                    notifyHostParameterChanged(kScreenTag);
+                }
+            }
+            // While the canvas covers the sticker, the meters it hides are not reported (Reel still turns
+            // the reel hubs). Off again: every one of them is set and reported afresh.
+            if (gpuLive) gpuHid = true;
+            else if (gpuHid)
+            {
+                gpuHid = false;
+                unshown = true;
+                lastLevel = -1;
+                for (int& l : lastFx) l = -1;
+            }
 
             const bool anim = animate_.load(std::memory_order_relaxed);
             if (anim)
@@ -5798,12 +5930,15 @@ private:
             }
             else streakHold = bandHold = 0;
             seenDrops = drops; seenLost = lost;
-            show(kVisLevel, colour * kLevelFrames + level, kSunColours * kLevelFrames, lastLevel);
-            show(kVisGrid, wobble * kReelFrames + reel, kGridFrames, lastFx[kVisGrid - kVisSnow]);
-            show(kVisSnow, snow, kSnowFrames, lastFx[kVisSnow - kVisSnow]);
-            show(kVisHead, head, kHeadFrames, lastFx[kVisHead - kVisSnow]);
-            show(kVisStreak, streak, kStreakFrames, lastFx[kVisStreak - kVisSnow]);
-            show(kVisHaze, haze, kHazeFrames, lastFx[kVisHaze - kVisSnow]);
+            if (!gpuHid)
+            {
+                show(kVisLevel, colour * kLevelFrames + level, kSunColours * kLevelFrames, lastLevel);
+                show(kVisGrid, wobble * kReelFrames + reel, kGridFrames, lastFx[kVisGrid - kVisSnow]);
+                show(kVisSnow, snow, kSnowFrames, lastFx[kVisSnow - kVisSnow]);
+                show(kVisHead, head, kHeadFrames, lastFx[kVisHead - kVisSnow]);
+                show(kVisStreak, streak, kStreakFrames, lastFx[kVisStreak - kVisSnow]);
+                show(kVisHaze, haze, kHazeFrames, lastFx[kVisHaze - kVisSnow]);
+            }
             // one request for the whole look, however many meters it set silently
             if (unshown && speaking()) { unshown = false; requestDisplayUpdate(); }
 
@@ -6438,14 +6573,33 @@ private:
     int   hyHold_ = 0;          // control ticks the Saturator waits while the recorder starts from rest
 
     // (last: see the note before cur_)
-    float lastNorm_[kNumParams] = {};   // parameter values readParams() last saw
-    int   units_[kNumParams] = {};      // 0 none, 1 %, 2 dB, 3 Hz, 4 ms, 5 turns per minute, shown in Hz (see formatValue)
+    float lastNorm_[kNumSound] = {};    // parameter values readParams() last saw (the sound's: see kNumSound)
+    int   units_[kNumSound] = {};       // 0 none, 1 %, 2 dB, 3 Hz, 4 ms, 5 turns per minute, shown in Hz (see formatValue)
 
     // Values that depend on the sample rate alone, kept from the last time they were worked out (each is
     // the value that work gives, so nothing changes but the time an HQ switch or a mic change takes).
     // After every other member, which keep their places.
     HiFiPath::NoiseCache hfNoise_;      // the Hi-Fi channel noise's scale (see HiFiPath::prepare)
     MicModel::Cache micCache_;          // the Boombox's and the Phone's noise levels (see MicModel::set)
+
+    // GPU Vibes (experimental, vv_screen.h). After every other member, which keep their places.
+    struct GpuSource final : gv::Source
+    {
+        const VHSVibes* p = nullptr;
+        void controls(gv::Controls& c) const override { p->gpuControls(c); }
+        void signals(gv::Signals& s) const override { p->gpuSignals(s); }
+        bool audio(float* out, int n) const override { return p->gpuAudio(out, n); }
+    };
+    gv::Ring gpuRing_;                  // the output at half the rate (audio thread -> drawing thread)
+    std::atomic<float> gpuAgc_{1.0f}, gpuEdge_{1.0f}, gpuSpin_{0.0f}, gpuSr2_{22050.0f};
+    std::atomic<bool> gpuSpinOn_{false};
+    std::atomic<bool> gpuOn_{false};    // the drawing thread runs: the audio thread publishes (helper thread sets it)
+    std::atomic<bool> gpuByHand_{false};
+    float gpuHalf_ = 0.0f;              // (audio thread) the first of two samples averaged into one
+    bool  gpuOdd_ = false;
+    uint32_t gpuHead_ = 0;
+    GpuSource gpuSource_;
+    gv::Screen screen_;
 };
 
 // The framework's dispatcher with five additions:
@@ -6479,7 +6633,8 @@ static VstIntPtr vhsDispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstI
     float before[kNumParams];
     for (int i = 0; i < kNumParams; ++i) before[i] = p->getNormalised(i);
     if (opcode == effSetProgram) p->holdSwitches((int)value);
-    else if (ptr != nullptr && value >= 12 && std::memcmp(ptr, "MPCP", 4) == 0)
+    else p->gpuForgetHand();   // a state's GPU Vibes is not a switch-on by hand
+    if (opcode == effSetChunk && ptr != nullptr && value >= 12 && std::memcmp(ptr, "MPCP", 4) == 0)
         for (int i = kScrape; i < kNumParams; ++i)   // a state from before HQ existed: off; from before Mic Model or AGC Model: Simple;
             p->set(i, i == kHq || i == kMicModel || i == kAgcModel ? 0.0f   // from before Clipper: 50 %
                     : i == kClipper ? kClipperOld : p->param(i).def);
@@ -6496,6 +6651,7 @@ static void vhsSetParameter(AEffect* e, VstInt32 index, float value)
 {
     VHSVibes* p = static_cast<VHSVibes*>(static_cast<mpc::Plugin*>(e->object));
     if (p != nullptr) p->hostWrote((int)index);
+    if (p != nullptr && index == kGpuVibes && value >= 0.5f) p->gpuSwitchedOn();
     mpc::detail::setParameter(e, index, value);
 }
 
