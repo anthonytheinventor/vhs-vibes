@@ -193,11 +193,10 @@ PAGES = [
         ("", "", ["Mic Model", None, None, None]),
     ]},
     {"name": "DECK", "jp": "デッキ", "file": "bg_deck.png", "blocks": [
-        # (GPU Vibes) the look's three buttons in the AGC block's free cell, under a half header of their own:
-        # GLOBAL's last cell takes the GPU Vibes switch, and the two cannot both fit there
-        ([("AGC", "オートゲイン", 0, 3), ("LOOK", "ルック", 3, 4)], "", ["Deck On", "AGC", "AGC Model", "Vibe Look"]),
+        ("AGC", "オートゲイン", ["Deck On", "AGC", "AGC Model", None]),
         ("ALIGNMENT", "アライメント", ["Tracking", "Breathing", "Drift", "Azimuth"]),
-        ("GLOBAL", "グローバル", ["Animation", "Visual Vibes", "HQ", "GPU Vibes"]),
+        # (GPU Vibes) while it is on, Vibe Look takes Visual Vibes' cell (see ALTERNATES)
+        ("GLOBAL", "グローバル", ["Animation", "Visual Vibes", "GPU Vibes", "HQ"]),
         # (1.8) two half headers: the linear track's Hysteresis over the left two cells, NR over the right two
         # (B-Type NR's four buttons stacked in one cell, then its Clipper)
         ([("LINEAR", "リニア", 0, 2), ("NR", "ノイズリダクション", 2, 4)], "", ["Hysteresis", None, "B-Type NR", "NR Clipper"]),
@@ -216,7 +215,7 @@ CAPTIONS = {
     "Hi Cut 2": "HI CUT", "Noise": "MASTER", "Noise Pos": "POSITION",
     "Sat Type": "TYPE",
     "Wobble On": "POWER", "Noise On": "POWER",
-    "Deck On": "DECK POWER", "Visual Vibes": "VISUAL VIBES",
+    "Deck On": "DECK POWER", "Visual Vibes": "VISUAL VIBES", "GPU Vibes": "GPU VIBES",
     "NR Clipper": "CLIPPER",   # (1.8) the host's name says NR; on the page it sits under the NR header
 }
 BIPOLAR = {"Tilt", "Lows", "Mic Gain"}
@@ -225,6 +224,10 @@ PROGRAM_QLINKS = ["Warp", "Flutter", "Wow", "Flutter 2", "Drive", "Slew", "Comp"
                   "Hiss", "Crackle", "Hum", "Noise", "Hi Sat", "Dropouts", "Mix", "Output"]
 # Screen settings, not sound: on the page, but on no Q-Link (their cell's Q-Link is left unassigned)
 NO_QLINK = {"GPU Vibes", "Vibe Look"}
+# A cell with two controls, one at a time: control -> (the one seen in its place while `switch` is on, switch).
+# The cell's own control (in PAGES) is valid only while the switch is off; the other one, with its caption
+# over the whole slot, only while it is on. Neither is ever drawn over the other, and only one can be touched.
+ALTERNATES = {"Visual Vibes": ("Vibe Look", "GPU Vibes")}
 
 # Modes: a step of MODE_PARAM that gives some knobs another job. While the switch sits on a mode's step,
 # those knobs are drawn in the mode's colours (arc and pointer), their caption is shown in the mode's
@@ -295,7 +298,6 @@ DIM_GROUPS = {   # power switch -> the controls it governs (Azimuth is on the DE
     "Deck On": {"AGC", "AGC Model", "Tracking", "Breathing", "Drift"},
     "Animation": {"Visual Vibes"},
     "B-Type NR": {"NR Clipper"},
-    "GPU Vibes": {"Vibe Look"},
 }
 # ... and the ones a switch governs only in their plain look, not while a mode has taken them over. Outside
 # Hi-Fi on, Breathing only moves the hiss and the head buzz (controlTick), so it does nothing with the
@@ -1414,6 +1416,15 @@ def make_segment(size, caption, on, mode=None, marks=0):
     return img.resize((w, h), Image.LANCZOS)
 
 
+def alt_file(name):
+    return "alt_%s.png" % name.lower().replace(" ", "")
+
+
+def alt_handle(name, on, params):
+    """For a cell in ALTERNATES: valid only while its switch is off (the cell's own control) or on (the other)."""
+    return power_handle(ALTERNATES[name][1], on, params)
+
+
 def seg_file(name, index, on, dim=False):
     return "seg_%s_%d_%s%s.png" % (name.lower().replace(" ", ""), index, "on" if on else "off", "_dim" if dim else "")
 
@@ -1596,10 +1607,18 @@ def build_tui(params):
                 if not seen(name, lk):
                     continue
                 pic = G.obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", dim_file(name, lk["m"])))
+                alt = [alt_handle(name, False, params)] if name in ALTERNATES else []
                 for k, case in enumerate(lk["dims"]):
                     children.append(G.entry(numbered("dim %s %s" % (name, look_name(lk)), k, len(lk["dims"])), "Image", pic,
                                             "%d %d %d %d" % (cell_x(b, i), block_row(b) + SLOT_DY, CELL_W * span, SLOT_H),
-                                            "No", "Show", "Always", invalidating=lk["h"] + case))
+                                            "No", "Show", "Always", invalidating=lk["h"] + case + alt))
+        # a cell's other control (ALTERNATES): its slot, caption and all, while its switch is on
+        for b, i, span, name in iter_controls(page):
+            if name in ALTERNATES:
+                pic = G.obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", alt_file(name)))
+                children.append(G.entry("slot %s" % ALTERNATES[name][0], "Image", pic,
+                                        "%d %d %d %d" % (cell_x(b, i), block_row(b) + SLOT_DY, CELL_W * span, SLOT_H),
+                                        "No", "Show", "Always", invalidating=[alt_handle(name, True, params)]))
         groups = []
         for b in range(4):
             if any(c is not None for c in page["blocks"][b][2]):
@@ -1619,9 +1638,21 @@ def build_tui(params):
                 else:   # a knob some mode recolours (or a power switch dims)
                     defs.append((dname, knob_def(name in BIPOLAR, looks)))
             bounds = "%d %d %d %d" % (cell_x(b, i), block_row(b) + SLOT_DY, CELL_W * span, SLOT_H)
-            only = [step_handle(MODE_ONLY[name], MODE_ONLY[name], steps, switch)] if name in MODE_ONLY else None
+            only = [step_handle(MODE_ONLY[name], MODE_ONLY[name], steps, switch)] if name in MODE_ONLY else []
+            if name in ALTERNATES:
+                only.append(alt_handle(name, False, params))
             children.append(G.entry(p.name, dname, G.obj(("version", 1), ("handleName", "Data")), bounds,
-                                    "Yes", "Hide", "Always", remap=[("Data", p.handle)], invalidating=only))
+                                    "Yes", "Hide", "Always", remap=[("Data", p.handle)], invalidating=only or None))
+            if name in ALTERNATES:   # the other control, valid only while the switch is on
+                q = params[ALTERNATES[name][0]]
+                referenced[q.index] = q
+                qname = definition_name(q, control_looks(q.name, params))
+                if not any(k == qname for k, _ in defs):
+                    defs.append((qname, segment_def(q.name, span) if q.kind == "choice" else
+                                 toggle_def() if q.kind == "bool" else knob_def(q.name in BIPOLAR)))
+                children.append(G.entry(q.name, qname, G.obj(("version", 1), ("handleName", "Data")), bounds,
+                                        "Yes", "Hide", "Always", remap=[("Data", q.handle)],
+                                        invalidating=[alt_handle(name, True, params)]))
         tabs.append(G.obj(("version", 1), ("tabName", page["name"]), ("fnKeyIndex", ti), ("fnKeySubIndex", 0),
                           ("componentDefinition", G.component_definition([], children, ARGB_BG)),
                           ("qlinkBoundsData", groups)))
@@ -1683,6 +1714,13 @@ def make_preview(page, number, bg, params, images, step=0, displays=None, fx=Non
         p = params[name]
         return (values or {}).get(name, p.default if p.default is not None else 1.0) >= 0.5
     looks = {name: look_at(name, step, switch_on) for _, _, _, name in iter_controls(page)}
+    # a cell whose other control (ALTERNATES) is seen: its slot, then that control in place of the cell's own
+    swapped = {name: ALTERNATES[name][0] for _, _, _, name in iter_controls(page)
+               if name in ALTERNATES and switch_on(ALTERNATES[name][1])}
+    for b, i, span, name in iter_controls(page):
+        if name in swapped:
+            img.alpha_composite(images[alt_file(name)].convert("RGBA"), (cell_x(b, i), block_row(b) + SLOT_DY))
+            looks[name] = (None, False)
     for b, i, span, name in iter_controls(page):
         if looks[name][0]:
             img.alpha_composite(images[swap_file(name, looks[name][0])].convert("RGBA"), (cell_x(b, i), block_row(b) + SLOT_DY))
@@ -1696,6 +1734,8 @@ def make_preview(page, number, bg, params, images, step=0, displays=None, fx=Non
     img.alpha_composite(images[title_file(page)], sticker_bounds(title_box(page, number))[:2])
     for fname, _, key, box in FX_STRIPS:
         img.alpha_composite(frame_of(images[fname], fx.get(key, 0), FR[key]), sticker_bounds(box)[:2])
+    if switch_on(GPU_PARAM):   # the canvas the GPU picture is shown over (that picture itself is the device's)
+        img.alpha_composite(images["gpu_canvas.png"].convert("RGBA"), sticker_bounds(GPU_BOX)[:2])
     d = ImageDraw.Draw(img)
     try:
         vf = ImageFont.truetype(os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts\Roboto-Bold.ttf"), 17)
@@ -1704,8 +1744,9 @@ def make_preview(page, number, bg, params, images, step=0, displays=None, fx=Non
     for b, i, span, name in iter_controls(page):
         if name in MODE_ONLY and MODE_ONLY[name] != step:
             continue
-        p = params[name]
         look, dim = looks[name]
+        name = swapped.get(name, name)
+        p = params[name]
         x, y = cell_x(b, i), block_row(b) + SLOT_DY
         t = p.default if p.default is not None else 0.0
         if name == MODE_PARAM:
@@ -1858,6 +1899,12 @@ def main():
             if name not in params:
                 sys.exit('make_skin: page %s uses unknown parameter "%s"' % (page["name"], name))
     shown = {name for page in PAGES for _, _, _, name in iter_controls(page)}
+    for name, (other, sw) in ALTERNATES.items():
+        if name not in shown or sw not in shown or other in shown:
+            sys.exit('make_skin: ALTERNATES: "%s" and its switch "%s" must be on a page, and "%s" on none' % (name, sw, other))
+        if params[other].kind == "choice" and other not in SEGMENTS:
+            sys.exit('make_skin: ALTERNATES: "%s" needs its buttons in SEGMENTS' % other)
+        shown.add(other)
     for name in METERS:
         if name not in params:
             sys.exit('make_skin: the plugin has no "%s" parameter (needed for the animation)' % name)
@@ -1952,6 +1999,15 @@ def main():
                 x, y = cell_x(b, i), block_row(b) + SLOT_DY
                 images[swap_file(name, m)] = alt.crop((x, y, x + CELL_W * span, y + (SLOT_H if name in MODE_ONLY else CAPTION_H)))
                 images[swap_file(name, m)].save(os.path.join(SKINS, swap_file(name, m)), optimize=True)
+        # a cell's other control (ALTERNATES): the slot painted with its caption in place of the cell's own
+        for b, i, span, name in iter_controls(page):
+            if name in ALTERNATES:
+                other = ALTERNATES[name][0]
+                CAPTION_OVERRIDE[name] = (CAPTIONS.get(other, other.upper()), CAPTION_COLOUR)
+                x, y = cell_x(b, i), block_row(b) + SLOT_DY
+                images[alt_file(name)] = make_background(page, n, params).crop((x, y, x + CELL_W * span, y + SLOT_H))
+                CAPTION_OVERRIDE.clear()
+                images[alt_file(name)].save(os.path.join(SKINS, alt_file(name)), optimize=True)
         # the power dimming: each dimmed slot as the page shows it lit (plain, or in a mode's captions),
         # blended over the bare panel (the page painted without the dimmed controls), cut out slot by slot
         dims = [(b, i, span, name) for b, i, span, name in iter_controls(page) if dimmed(name)]
@@ -1971,6 +2027,9 @@ def main():
                     images[dim_file(name, m)].save(os.path.join(SKINS, dim_file(name, m)), optimize=True)
         stem = "page_%d_%s" % (n, page["name"].lower())
         make_preview(page, n, bg, params, images).save(os.path.join(PREVIEW, stem + ".png"))
+        if any(name in ALTERNATES for _, _, _, name in iter_controls(page)):   # and with those switches on (_gpu)
+            make_preview(page, n, bg, params, images, values={sw: 1.0 for _, sw in ALTERNATES.values()}) \
+                .save(os.path.join(PREVIEW, stem + "_gpu.png"))
         if n == 1:
             fx_previews(page, n, bg, params, images)
         # and the page as it looks in each mode that changes something on it. The plugin words some read-outs

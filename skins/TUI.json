@@ -3943,264 +3943,6 @@
                     }
                 },
                 {
-                    "key": "vvSeg Vibe Look dim GPU Vibes",
-                    "value": {
-                        "version": 2,
-                        "actions": [
-                            {
-                                "version": 1,
-                                "onAction": "Mouse Down",
-                                "handler": "Q-Link",
-                                "handleName": "Data",
-                                "additionalData": ""
-                            },
-                            {
-                                "version": 1,
-                                "onAction": "Enter Pressed",
-                                "handler": "Show Overlay",
-                                "handleName": "Data",
-                                "additionalData": "menu overlay"
-                            }
-                        ],
-                        "backgroundData": {
-                            "version": 1,
-                            "focussed": {
-                                "version": 1,
-                                "colour": "00000000",
-                                "image": ""
-                            },
-                            "unfocussed": {
-                                "version": 1,
-                                "colour": "00000000",
-                                "image": ""
-                            }
-                        },
-                        "ignoreMousePresses": false,
-                        "disableCoarseDataWheel": false,
-                        "componentsData": [
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "focus",
-                                    "type": "Focus",
-                                    "data": {
-                                        "version": 1,
-                                        "backgroundColour": "1400f0ff",
-                                        "outlineColour": "ff00f0ff",
-                                        "backgroundInset": 2.0,
-                                        "outlineThickness": 2.0
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 1,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "WhenFocussed",
-                                    "boundsType": "Absolute",
-                                    "bounds": "0 0 140 152"
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "seg 0",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "seg_vibelook_0_on.png",
-                                        "offImage": "seg_vibelook_0_off.png",
-                                        "buttonId": 0,
-                                        "numButtonsInGroup": 3,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 2,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "5 28 130 32",
-                                    "additionalInvalidatingHandles": [
-                                        "IndexedEnabling/1/2/Parameter 67"
-                                    ]
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "seg 1",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "seg_vibelook_1_on.png",
-                                        "offImage": "seg_vibelook_1_off.png",
-                                        "buttonId": 1,
-                                        "numButtonsInGroup": 3,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 2,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "5 66 130 32",
-                                    "additionalInvalidatingHandles": [
-                                        "IndexedEnabling/1/2/Parameter 67"
-                                    ]
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "seg 2",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "seg_vibelook_2_on.png",
-                                        "offImage": "seg_vibelook_2_off.png",
-                                        "buttonId": 2,
-                                        "numButtonsInGroup": 3,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 2,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "5 104 130 32",
-                                    "additionalInvalidatingHandles": [
-                                        "IndexedEnabling/1/2/Parameter 67"
-                                    ]
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "seg 0 dim",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "seg_vibelook_0_on_dim.png",
-                                        "offImage": "seg_vibelook_0_off_dim.png",
-                                        "buttonId": 0,
-                                        "numButtonsInGroup": 3,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 2,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "5 28 130 32",
-                                    "additionalInvalidatingHandles": [
-                                        "IndexedEnabling/0/2/Parameter 67"
-                                    ]
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "seg 1 dim",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "seg_vibelook_1_on_dim.png",
-                                        "offImage": "seg_vibelook_1_off_dim.png",
-                                        "buttonId": 1,
-                                        "numButtonsInGroup": 3,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 2,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "5 66 130 32",
-                                    "additionalInvalidatingHandles": [
-                                        "IndexedEnabling/0/2/Parameter 67"
-                                    ]
-                                }
-                            },
-                            {
-                                "version": 2,
-                                "componentData": {
-                                    "version": 1,
-                                    "name": "seg 2 dim",
-                                    "type": "Button",
-                                    "data": {
-                                        "version": 2,
-                                        "onImage": "seg_vibelook_2_on_dim.png",
-                                        "offImage": "seg_vibelook_2_off_dim.png",
-                                        "buttonId": 2,
-                                        "numButtonsInGroup": 3,
-                                        "handleName": "Data",
-                                        "gestureBehaviour": "Instant"
-                                    }
-                                },
-                                "handle remapping": {
-                                    "version": 1,
-                                    "map": []
-                                },
-                                "bounds": {
-                                    "version": 2,
-                                    "acceptsHWFocus": "No",
-                                    "showWhenDataModelInvalid": "Show",
-                                    "whenVisible": "Always",
-                                    "boundsType": "Absolute",
-                                    "bounds": "5 104 130 32",
-                                    "additionalInvalidatingHandles": [
-                                        "IndexedEnabling/0/2/Parameter 67"
-                                    ]
-                                }
-                            }
-                        ]
-                    }
-                },
-                {
                     "key": "vvKnobUni plain0 hifi2 if Saturator plain2 unless Saturator dim Deck On",
                     "value": {
                         "version": 2,
@@ -5694,6 +5436,159 @@
                                     "additionalInvalidatingHandles": [
                                         "IndexedEnabling/0/2/Parameter 50"
                                     ]
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "key": "vvSeg Vibe Look",
+                    "value": {
+                        "version": 2,
+                        "actions": [
+                            {
+                                "version": 1,
+                                "onAction": "Mouse Down",
+                                "handler": "Q-Link",
+                                "handleName": "Data",
+                                "additionalData": ""
+                            },
+                            {
+                                "version": 1,
+                                "onAction": "Enter Pressed",
+                                "handler": "Show Overlay",
+                                "handleName": "Data",
+                                "additionalData": "menu overlay"
+                            }
+                        ],
+                        "backgroundData": {
+                            "version": 1,
+                            "focussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            },
+                            "unfocussed": {
+                                "version": 1,
+                                "colour": "00000000",
+                                "image": ""
+                            }
+                        },
+                        "ignoreMousePresses": false,
+                        "disableCoarseDataWheel": false,
+                        "componentsData": [
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "focus",
+                                    "type": "Focus",
+                                    "data": {
+                                        "version": 1,
+                                        "backgroundColour": "1400f0ff",
+                                        "outlineColour": "ff00f0ff",
+                                        "backgroundInset": 2.0,
+                                        "outlineThickness": 2.0
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "WhenFocussed",
+                                    "boundsType": "Absolute",
+                                    "bounds": "0 0 140 152"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "seg 0",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "seg_vibelook_0_on.png",
+                                        "offImage": "seg_vibelook_0_off.png",
+                                        "buttonId": 0,
+                                        "numButtonsInGroup": 3,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "5 28 130 32"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "seg 1",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "seg_vibelook_1_on.png",
+                                        "offImage": "seg_vibelook_1_off.png",
+                                        "buttonId": 1,
+                                        "numButtonsInGroup": 3,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "5 66 130 32"
+                                }
+                            },
+                            {
+                                "version": 2,
+                                "componentData": {
+                                    "version": 1,
+                                    "name": "seg 2",
+                                    "type": "Button",
+                                    "data": {
+                                        "version": 2,
+                                        "onImage": "seg_vibelook_2_on.png",
+                                        "offImage": "seg_vibelook_2_off.png",
+                                        "buttonId": 2,
+                                        "numButtonsInGroup": 3,
+                                        "handleName": "Data",
+                                        "gestureBehaviour": "Instant"
+                                    }
+                                },
+                                "handle remapping": {
+                                    "version": 1,
+                                    "map": []
+                                },
+                                "bounds": {
+                                    "version": 1,
+                                    "acceptsHWFocus": "No",
+                                    "showWhenDataModelInvalid": "Show",
+                                    "whenVisible": "Always",
+                                    "boundsType": "Absolute",
+                                    "bounds": "5 104 130 32"
                                 }
                             }
                         ]
@@ -12511,35 +12406,6 @@
                             "version": 2,
                             "componentData": {
                                 "version": 1,
-                                "name": "dim Vibe Look plain",
-                                "type": "Image",
-                                "data": {
-                                    "version": 2,
-                                    "imageType": "Regular",
-                                    "colour": "0",
-                                    "image": "dim_vibelook_plain.png"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": []
-                            },
-                            "bounds": {
-                                "version": 2,
-                                "acceptsHWFocus": "No",
-                                "showWhenDataModelInvalid": "Show",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "500 260 140 152",
-                                "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 67"
-                                ]
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
                                 "name": "dim Tracking plain",
                                 "type": "Image",
                                 "data": {
@@ -12930,7 +12796,8 @@
                                 "boundsType": "Absolute",
                                 "bounds": "220 444 140 152",
                                 "additionalInvalidatingHandles": [
-                                    "IndexedEnabling/0/2/Parameter 50"
+                                    "IndexedEnabling/0/2/Parameter 50",
+                                    "IndexedEnabling/0/2/Parameter 67"
                                 ]
                             }
                         },
@@ -13089,6 +12956,35 @@
                             "version": 2,
                             "componentData": {
                                 "version": 1,
+                                "name": "slot Vibe Look",
+                                "type": "Image",
+                                "data": {
+                                    "version": 2,
+                                    "imageType": "Regular",
+                                    "colour": "0",
+                                    "image": "alt_visualvibes.png"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": []
+                            },
+                            "bounds": {
+                                "version": 2,
+                                "acceptsHWFocus": "No",
+                                "showWhenDataModelInvalid": "Show",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "220 444 140 152",
+                                "additionalInvalidatingHandles": [
+                                    "IndexedEnabling/1/2/Parameter 67"
+                                ]
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
                                 "name": "Deck On",
                                 "type": "vvToggle",
                                 "data": {
@@ -13170,35 +13066,6 @@
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
                                 "bounds": "360 260 140 152"
-                            }
-                        },
-                        {
-                            "version": 2,
-                            "componentData": {
-                                "version": 1,
-                                "name": "Vibe Look",
-                                "type": "vvSeg Vibe Look dim GPU Vibes",
-                                "data": {
-                                    "version": 1,
-                                    "handleName": "Data"
-                                }
-                            },
-                            "handle remapping": {
-                                "version": 1,
-                                "map": [
-                                    {
-                                        "key": "Data",
-                                        "value": "Parameter 68"
-                                    }
-                                ]
-                            },
-                            "bounds": {
-                                "version": 1,
-                                "acceptsHWFocus": "Yes",
-                                "showWhenDataModelInvalid": "Hide",
-                                "whenVisible": "Always",
-                                "boundsType": "Absolute",
-                                "bounds": "500 260 140 152"
                             }
                         },
                         {
@@ -13370,20 +13237,23 @@
                                 ]
                             },
                             "bounds": {
-                                "version": 1,
+                                "version": 2,
                                 "acceptsHWFocus": "Yes",
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "220 444 140 152"
+                                "bounds": "220 444 140 152",
+                                "additionalInvalidatingHandles": [
+                                    "IndexedEnabling/0/2/Parameter 67"
+                                ]
                             }
                         },
                         {
                             "version": 2,
                             "componentData": {
                                 "version": 1,
-                                "name": "HQ",
-                                "type": "vvToggle",
+                                "name": "Vibe Look",
+                                "type": "vvSeg Vibe Look",
                                 "data": {
                                     "version": 1,
                                     "handleName": "Data"
@@ -13394,17 +13264,20 @@
                                 "map": [
                                     {
                                         "key": "Data",
-                                        "value": "Parameter 53"
+                                        "value": "Parameter 68"
                                     }
                                 ]
                             },
                             "bounds": {
-                                "version": 1,
+                                "version": 2,
                                 "acceptsHWFocus": "Yes",
                                 "showWhenDataModelInvalid": "Hide",
                                 "whenVisible": "Always",
                                 "boundsType": "Absolute",
-                                "bounds": "360 444 140 152"
+                                "bounds": "220 444 140 152",
+                                "additionalInvalidatingHandles": [
+                                    "IndexedEnabling/1/2/Parameter 67"
+                                ]
                             }
                         },
                         {
@@ -13424,6 +13297,35 @@
                                     {
                                         "key": "Data",
                                         "value": "Parameter 67"
+                                    }
+                                ]
+                            },
+                            "bounds": {
+                                "version": 1,
+                                "acceptsHWFocus": "Yes",
+                                "showWhenDataModelInvalid": "Hide",
+                                "whenVisible": "Always",
+                                "boundsType": "Absolute",
+                                "bounds": "360 444 140 152"
+                            }
+                        },
+                        {
+                            "version": 2,
+                            "componentData": {
+                                "version": 1,
+                                "name": "HQ",
+                                "type": "vvToggle",
+                                "data": {
+                                    "version": 1,
+                                    "handleName": "Data"
+                                }
+                            },
+                            "handle remapping": {
+                                "version": 1,
+                                "map": [
+                                    {
+                                        "key": "Data",
+                                        "value": "Parameter 53"
                                     }
                                 ]
                             },

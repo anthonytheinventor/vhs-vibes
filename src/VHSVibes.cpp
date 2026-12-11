@@ -4907,7 +4907,8 @@ public:
     // published. Any thread: atomic loads only.
     void gpuControls(gv::Controls& c) const
     {
-        c.anim = getBool(kAnimate); c.vv = getBool(kVisualVibes); c.wobOn = getBool(kWobbleOn); c.noiseOn = getBool(kNoiseOn);
+        c.anim = getBool(kAnimate); c.vv = true; c.wobOn = getBool(kWobbleOn); c.noiseOn = getBool(kNoiseOn);
+        // (c.vv: GPU Vibes always has the effects, whatever Visual Vibes says; Animation is still the master)
         c.satOn = getBool(kSatOn); c.chorus = getBool(kChorusOn); c.mic = getBool(kMicOn); c.mono = getBool(kMono);
         c.deckOn = getBool(kDeckOn);
         c.sat = getInt(kSatType); c.nr = getInt(kNr); c.look = getInt(kVibeLook);
