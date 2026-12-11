@@ -253,13 +253,7 @@ def load():
         warn("build/params.json is older than src/: defaults and the program list may be stale until the next build")
 
     # ---- parameters -------------------------------------------------------------------
-    d.params = {}
-    d.settings = []                         # everything a player can set, in parameter order
-    for p in d.built["params"]:
-        d.params[p["name"]] = p
-        if p["name"] in (getattr(mk, "REEL_PARAM", "Reel"), getattr(mk, "LEVEL_PARAM", "Level")) or not p.get("automatable", True):
-            continue                        # the two read-only meters
-        d.settings.append(p)
+    d.params = {p["name"]: p for p in d.built["params"]}
 
     # ---- where each control is on the screen --------------------------------------------
     d.pages = []
@@ -283,9 +277,22 @@ def load():
                 if name in where:
                     errors.append("make_skin.py puts '%s' on two pages" % name)
                 where[name] = c
+                # a cell's other control (make_skin.ALTERNATES): in the same place, under the same number
+                other = getattr(mk, "ALTERNATES", {}).get(name)
+                if other:
+                    where[other[0]] = dict(c, name=other[0], caption=mk.CAPTIONS.get(other[0], other[0].upper()),
+                                           alt_of=name, alt_switch=other[1])
+                    c["alt"] = where[other[0]]
             blocks.append({"index": b, "title": title, "jp": jp, "own_title": bool(t), "controls": ctrls})
         d.pages.append({"name": page["name"], "jp": page["jp"], "index": pi, "blocks": blocks})
     d.where = where
+
+    # everything a player can set, in parameter order: what the host can automate, and what is not
+    # automated but has a place on a page (GPU Vibes, Vibe Look). The read-only meters and Screen Tag,
+    # which the plugin sets itself, are neither.
+    d.settings = [p for p in d.built["params"]
+                  if p["name"] not in (getattr(mk, "REEL_PARAM", "Reel"), getattr(mk, "LEVEL_PARAM", "Level"))
+                  and (p.get("automatable", True) or p["name"] in where)]
 
     for name in where:
         if name not in d.params:
@@ -682,7 +689,7 @@ class Book:
             q = qrange(blk["controls"])
             out.append('<div class="blk"><span class="t">%s</span><span class="jp">%s</span><span class="r"></span><span class="q">%s</span></div>'
                        % (esc(blk["title"]), esc(blk["jp"]), esc(q)))
-            for c in blk["controls"]:
+            for c in [x for host in blk["controls"] for x in ([host, host["alt"]] if host.get("alt") else [host])]:
                 e = d.controls[c["name"]]
                 more = ""
                 for key, tag in (("listen", "LISTEN FOR"), ("try", "START AT"), ("note", "NOTE")):
@@ -690,6 +697,9 @@ class Book:
                         head, items = entry_parts(e[key])
                         more += '<p class="more"><span class="tag">%s</span>%s</p>%s' % (tag, md_inline(head), entry_list(items, "more"))
                 place = "%s \u203a %s" % (c["page"], c["block_title"])
+                if c.get("alt_of"):
+                    place += ", in place of %s while %s is on" % (d.mk.CAPTIONS.get(c["alt_of"], c["alt_of"].upper()),
+                                                                  d.mk.CAPTIONS.get(c["alt_switch"], c["alt_switch"].upper()))
                 if c.get("qlink"):
                     place += " \u00b7 Q-Link %d" % c["qlink"]
                 rows = [("WHERE", place, ""), ("RANGE", c["range"], ""), ("DEFAULT", c["default"], "v"), ("PARAMETER", c["name"], "")]

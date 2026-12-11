@@ -65,7 +65,7 @@ epigraph: Press it. What comes back is almost your song.
 
 - An insert effect, stereo in, stereo out, for Akai MPC standalone hardware.
 - {{controls}} controls on {{pages}} pages, {{programs}} built-in programs.
-- A hot pink cassette on the MPC's screen, with reels that turn when sound passes. With **Visual Vibes** on, the picture shows what the sound is doing.
+- A hot pink cassette on the MPC's screen, with reels that turn when sound passes. With **Visual Vibes** on, the picture shows what the sound is doing. With **GPU Vibes** on, the MPC's GPU draws it live.
 - The plugin synthesizes every noise: no samples, nothing to load.
 - Much of it comes from published figures: the VHS linear track and its head out of line (Azimuth), the FM sound of the Hi-Fi track, the noise reduction of early stereo decks, four period microphones and the record level control of an early VHS deck. With **Hysteresis** on, the VHS tape records through a Preisach model of how tape records. The chapter ＩＮＳＩＤＥ　ＴＨＥ　ＭＡＣＨＩＮＥ opens them all up.
 - This manual describes version {{version}}.
@@ -139,7 +139,7 @@ There are three kinds of control:
 
 The name printed above a control is sometimes shorter than the name the MPC uses for it elsewhere, for example in automation: the knob printed ^RATE^ in the FLUTTER block is the parameter `Flut Rate`. This manual gives both.
 
-**Type** on the TAPE page recolors the controls it works with. On VHS they turn mint green, on Hi-Fi sunset orange, on whichever page they are, and the lit Type button wears the same shade. The **Azimuth** knob and the **Hysteresis** switch on the DECK page appear only while Type is VHS.
+**Type** on the TAPE page recolors the controls it works with. On VHS they turn mint green, on Hi-Fi sunset orange, on whichever page they are, and the lit Type button wears the same shade. The **Azimuth** knob and the **Hysteresis** switch on the DECK page appear only while Type is VHS. The **Vibe Look** selector takes the place of the Visual Vibes switch while **GPU Vibes** is on.
 
 ## The Q-Links
 
@@ -174,6 +174,73 @@ With **Visual Vibes** on (DECK page, GLOBAL block), the picture on the page stic
 Visual Vibes is off in a new instance and in a project from an older version. It needs **Animation** on. Neither switch changes the sound, and choosing a program changes neither.
 
 Seven read-only parameters drive the movement and the picture: **Reel**, **Level**, **Snow**, **Head**, **Streak**, **Grid** and **Haze**. The plugin updates them up to 20 times a second. They are not settings and you cannot automate them; leave them alone.
+
+## GPU Vibes: the picture drawn live
+
+**GPU Vibes** (DECK page, GLOBAL block) is experimental and off in a new instance. With it on, the MPC's GPU draws the picture on the page sticker itself, 30 times a second. The sun, the grid and the tape wear are no longer film strips: the GPU computes them for every frame, so nothing moves in steps and no pattern repeats.
+
+- **Vibe Look** takes the place of the Visual Vibes switch while GPU Vibes is on. The picture then always shows the sound, whatever Visual Vibes was set to.
+- **Animation** stays the master switch. With it off the GPU draws one clean, still picture.
+- With no sound, no hiss and the reels stopped, the picture slows to 5 frames a second and then rests until something moves again.
+- GPU Vibes never changes the sound. Choosing a program changes neither it nor Vibe Look, and the host cannot automate them.
+
+| Vibe Look | The picture |
+|---|---|
+| **Sunset Drive** | The sticker's own scene, in the same place: sun stripes that move, the sun mirrored in the floor, mountains that follow the spectrum, stars that twinkle. |
+| **Neon City** | Night. A larger sun behind a skyline whose buildings follow the spectrum, windows that flicker with the highs, a wet road that mirrors the sun and the city. |
+| **Worn Tape** | The grid rises into valley walls in mint and purple, and the sun splits into slices that jump on the hits. This look brings wear of its own: line jitter, color bleed, scan lines, a long afterglow and some snow. |
+
+Everything in the Visual Vibes table above is there, without steps:
+
+| On the picture | How GPU Vibes draws it |
+|---|---|
+| The sun's shade | The Type's three colors, also in the halo, the horizon glow and the reflection |
+| Snow | Any strength, a new grain every frame |
+| The head strip | Any height; it pulls the picture's own bottom rows sideways |
+| A dropout | New streaks each time, fading over about a sixth of a second |
+| The tracking band | Rolls up smoothly and tears the picture inside it |
+| The grid's bend | Any size, and further than the film strips go |
+| The haze | Any strength; the picture softens with it |
+
+And it follows the music and many more controls:
+
+| On the picture | What moves it |
+|---|---|
+| The sun swells and the grid lines brighten | the lows, 30 to 150 Hz |
+| A ring of light runs down the grid toward you | each hit in the lows |
+| The ridge line glows | the mids |
+| Stars twinkle, city windows flicker | the highs, above 2 kHz |
+| Mountains, buildings or valley walls rise and fall | the spectrum, 40 Hz to 11 kHz in 16 bands |
+| Glow around bright parts; the sun burns toward white | Drive |
+| Warm and dim, or cool and bright | Tilt |
+| Softness | Slew, Hi Cut (WOBBLE page) |
+| The sun's level pumps less and sits higher | Comp |
+| Hotter colors | Lo Sat (with VIBE's power on) |
+| Color bleeds sideways | Hi Sat (with VIBE's power on) |
+| The whole picture bends slowly and ripples fast | Warp, Wow, Flutter and Flutter 2, at the speeds of Warp Rate, Wow Rate and Flut Rate, lumpy with Shape |
+| Each line jitters sideways | Scrape |
+| Colored fringes | Azimuth |
+| A soft dark bar drifting up | Hum |
+| Two thin noisy bars | Buzz |
+| Short white dashes | Crackle, at the rate of its clicks |
+| A fine diagonal pattern | Whistle |
+| The picture ducks at each hit and creeps back; more snow in quiet passages | AGC, from the gain it gives the sound |
+| The picture fades and loses color, then returns | Drift, from the gain it gives the sound |
+| Sharper edges on Rec, softer on Play | B-Type NR |
+| A ghost image that drifts in and out | Chorus, as strong as its Mix |
+| Viewfinder corners and a blinking record light | Mic |
+| Black and white | Mono |
+| The clean scene shows through | Mix below 100 % |
+| A pause bar tears across the picture | the reels coasting to a stop |
+
+Hum, Buzz, Whistle and Crackle follow **Noise** and the NOISE page's power switch as they do in the sound. AGC and Drift follow **Deck Power**.
+
+**How it gets on the screen.** GPU Vibes draws straight to the screen from inside the MPC app, by a route Akai does not document. The plugin loads the MPC's own graphics library, draws four passes of OpenGL ES 3 at 332 x 182 pixels on a thread of its own, and shows the result on a spare layer of the screen, over a black rectangle in the skin. The audio thread only hands that thread a few values and a short ring of its output.
+
+- **If it cannot start**, the switch turns itself off and the film strips return. That happens when the MPC gives it no GPU or no free screen layer.
+- **Save first.** The drawing code runs inside the MPC app, so a fault in it can take the app down with your unsaved work.
+- **Several instances** each draw their own picture. The read-only parameter **Screen Tag** tells them apart; the plugin sets it itself.
+- **To keep it off**, put an empty file named `vhs_vibes_gpu.off` in the plugin's folder.
 
 ::: chapter
 id: path
@@ -1014,15 +1081,15 @@ Every section of the machine has its own switch, so you can take a part out with
 
 [[switches]]
 
-**Animation**, **Visual Vibes** and **HQ** are not part of the programs: choosing a program leaves them as you set them.
+**Animation**, **Visual Vibes**, **GPU Vibes**, **Vibe Look** and **HQ** are not part of the programs: choosing a program leaves them as you set them.
 
 ## What a switch leaves in
 
 - **VIBE's power** off: Hi Cut stays in. With Type on Hi-Fi, the seven controls the Hi-Fi track had taken go back to their own stages, and B-Type NR works again.
 - **WOBBLE's power** off: the two filters of the WOBBLE page stay in.
 - **Noise** off: silences every noise, the Whistle, the head-switching buzz and the modeled microphones' own noise included. In Hi-Fi it also silences the FM channel's noise, clicks and head switch, and the linear track's hiss; the holds and the falls to the linear track stay, as they are part of the deck.
-- **Deck Power** off: AGC, Drift, Tracking and Breathing stop, in every Type. B-Type NR, NR Clipper, HQ, Azimuth, Hysteresis, Animation, Visual Vibes and Dropouts keep working.
-- **Animation** off: Visual Vibes shows nothing either.
+- **Deck Power** off: AGC, Drift, Tracking and Breathing stop, in every Type. B-Type NR, NR Clipper, HQ, Azimuth, Hysteresis, Animation, Visual Vibes, GPU Vibes and Dropouts keep working.
+- **Animation** off: Visual Vibes shows nothing either, and GPU Vibes draws one still picture.
 
 ::: chapter
 id: programs
@@ -1098,7 +1165,7 @@ With HQ off, none of the HQ items apply. With NR off, the B-Type NR item does no
 
 ## Where an older project starts
 
-- **New controls** start where the plugin sounds as it did without them: Scrape and Whistle at 0 %, B-Type NR at Off, Type at Simple, Azimuth at 0', Visual Vibes and Hysteresis off, NR Clipper at 50 %.
+- **New controls** start where the plugin sounds as it did without them: Scrape and Whistle at 0 %, B-Type NR at Off, Type at Simple, Azimuth at 0', Visual Vibes, GPU Vibes and Hysteresis off, NR Clipper at 50 %.
 - **Mic Model and AGC Model** open on Simple in a project saved before 1.6, the microphones and the AGC it was made with. A new instance starts both on Modeled.
 - **HQ** keeps the project's setting. A project saved before HQ existed opens with it off. A new instance has it on.
 - **NR Clipper** starts at 0 % in a new instance.

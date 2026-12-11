@@ -280,7 +280,7 @@ note: A new instance starts on Modeled; a project saved before 1.6 opens on Simp
 
 ## Deck On
 what: Switches AGC, Drift, Tracking and Breathing off or on together, in every Type.
-note: B-Type NR, NR Clipper, HQ, Azimuth, Hysteresis, Animation and Visual Vibes have their own switches or rest at 0; this switch leaves them alone. Init and Clean Widener switch the deck off.
+note: B-Type NR, NR Clipper, HQ, Azimuth, Hysteresis, Animation, Visual Vibes and GPU Vibes have their own switches or rest at 0; this switch leaves them alone. Init and Clean Widener switch the deck off.
 
 ## AGC
 what: The recorder's automatic level control, in one of two kinds (**AGC Model**). The knob sets how much of it you hear: 100 % is the whole effect, 0 % off; on Modeled, 50 % is half of every change in dB.
@@ -321,12 +321,20 @@ note: More, with the notch frequencies, in *Azimuth*, after this page's controls
 range: 0' to 60'
 
 ## Animation
-what: The moving reels, grid and sun on or off. It is also the master switch of Visual Vibes. Off saves the work of updating the screen.
+what: The moving reels, grid and sun on or off. It is also the master switch of Visual Vibes and GPU Vibes. Off saves the work of updating the screen.
 note: It makes no difference to the sound, and choosing a program does not change it.
 
 ## Visual Vibes
 what: The picture shows the sound. The picture on the page sticker behaves like a worn video tape playing what the plugin is doing: the sun in the Type's own shade, snow that thickens with the hiss, a strip of noise with Head Buzz, a white streak at each dropout, a rolling band when the tracking is lost, the grid bending with the wobble, and a haze as Hi Cut comes down.
-note: Off in a new instance and in a project from an older version. It needs Animation on. It makes no difference to the sound, and choosing a program does not change it. The full list is in *The picture shows the sound*, in the chapter ＳＣＲＥＥＮ.
+note: Off in a new instance and in a project from an older version. It needs Animation on. It makes no difference to the sound, and choosing a program does not change it. While GPU Vibes is on, Vibe Look takes this switch's place and the picture always shows the sound. The full list is in *The picture shows the sound*, in the chapter ＳＣＲＥＥＮ.
+
+## GPU Vibes
+what: The MPC's GPU draws the picture on the page sticker live, 30 times a second, in the look **Vibe Look** picks. The picture always shows the sound, with more detail than the film strips of Visual Vibes and with many more controls and the music itself moving it. Experimental.
+note: Off in a new instance and in a project from an older version. It needs Animation on to move. It makes no difference to the sound, choosing a program does not change it, and the host cannot automate it. If the MPC cannot give it the GPU, it switches itself off. Save your project before you switch it on. More in *GPU Vibes: the picture drawn live*, in the chapter ＳＣＲＥＥＮ.
+
+## Vibe Look
+what: The look of the GPU picture. **Sunset Drive**: the sticker's own sunset, alive. **Neon City**: a night skyline over a wet road. **Worn Tape**: valley walls in mint and purple on a tape that is already worn.
+note: On the screen only while GPU Vibes is on, where the Visual Vibes switch sits otherwise. Choosing a program does not change it.
 
 ## HQ
 what: Runs the stages that distort (Drive, Slew, Comp, the VIBE stage, the modeled microphones and the record side of B-Type NR) at twice the sample rate, so bright sounds that hit them do not fold back into the midrange as tones that were never played.

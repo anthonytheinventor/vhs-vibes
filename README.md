@@ -21,7 +21,7 @@ the pitch starts to swim, the highs soften, the hiss comes up in the quiet parts
 let it, the machine loses the tape for a moment and finds it again.
 
 - insert effect, stereo in, stereo out
-- 60 controls on five pages, 54 built-in programs
+- 62 controls on five pages, 54 built-in programs
 - three tape types: Simple, VHS (the linear track) and Hi-Fi (the FM track)
 - a hot pink cassette on the MPC's screen, with reels that turn when sound passes, and a picture that can show the sound
 - every noise is synthesized: no samples, nothing to load
@@ -224,6 +224,8 @@ button turn sunset orange. With VIBE's power off, all seven are their own again.
 | Azimuth | The head out of line, 0' to 60'. Only with Sat Type on VHS (below). |
 | Animation | The moving reels, grid and sun on or off. Off saves the work of updating the screen. Choosing a program does not change it. |
 | Visual Vibes | The picture shows the sound (below). Off in a new instance. |
+| GPU Vibes | The MPC's GPU draws the picture live (below). Experimental. Off in a new instance. |
+| Vibe Look | The GPU picture's look: Sunset Drive, Neon City or Worn Tape. It takes Visual Vibes' place while GPU Vibes is on. |
 | HQ | Runs the stages that distort (Drive, Slew, Comp, the VIBE stage, the modeled mics, B-Type NR's record side) at twice the sample rate, so bright sounds that hit them do not fold back into the midrange as tones that were never played. It takes more CPU when on. |
 | Hysteresis | Off or On. The VHS tape recorded through a model of tape hysteresis (below). Only with Sat Type on VHS. |
 | B-Type NR | The noise reduction of early stereo decks' linear tracks. On the record side it lifts quiet highs by up to 10 dB; on the playback side it cuts them again, and the hiss with them. Loud sounds pass untouched. Four positions (below). |
@@ -334,6 +336,61 @@ The picture on the page sticker plays like a worn tape of what the sound is doin
   <img src="docs/visual_vibes.png" alt="The page sticker with each picture effect: snow, head strip, dropout streak, tracking band, bent grid, haze, and the sun in each Type's shade" width="640">
 </p>
 
+**GPU Vibes** (experimental)
+
+The MPC's GPU draws the picture on the page sticker live, 30 times a second, and computes the sun,
+the grid and the tape wear frame by frame. Switch on the DECK page (GLOBAL block), off in a new instance.
+
+- While it is on, the Visual Vibes switch gives its place to Vibe Look, and the picture always shows the
+  sound. Animation stays the master switch.
+- It never changes the sound, and choosing a program leaves both controls as you set them.
+- With no sound, no hiss and the reels stopped, it stops drawing until something moves again.
+
+| Vibe Look | The picture |
+|---|---|
+| Sunset Drive | The sticker's own scene: sun stripes that move, the sun mirrored in the floor, mountains that follow the spectrum, stars that twinkle. |
+| Neon City | Night. A skyline whose buildings follow the spectrum, windows that flicker with the highs, a wet road that mirrors it all. |
+| Worn Tape | The grid rises into valley walls in mint and purple, the sun splits into slices that jump on the hits, and the tape shows wear before you touch a knob. |
+
+<p align="center">
+  <img src="docs/gpu_vibes.png" alt="The three looks of GPU Vibes with some hiss, head buzz, wobble and Drive: Sunset Drive, Neon City and Worn Tape" width="640">
+</p>
+
+Everything Visual Vibes shows, GPU Vibes shows without steps: snow that never repeats, a head strip that
+tears the picture's own bottom rows, a tracking band that rolls up smoothly. It also follows the music and
+many more controls:
+
+| On the picture | Follows |
+|---|---|
+| sun swelling, grid lines brightening | the lows |
+| a ring of light running down the grid | each low hit |
+| stars and windows flickering | the highs |
+| mountains, buildings or valley walls | the spectrum, in 16 bands |
+| glow, the sun burning toward white | Drive |
+| warmer or cooler color | Tilt |
+| softness | Slew, Hi Cut 2 |
+| the sun's level pumping less | Comp |
+| hotter colors; color bleeding sideways | Lo Sat; Hi Sat |
+| the whole picture swaying and rippling | the wobble's depths, rates and Shape |
+| lines jittering sideways | Scrape |
+| colored fringes | Azimuth |
+| a dark bar drifting up; thin noisy bars | Hum; Buzz |
+| short white dashes | Crackle |
+| a fine diagonal pattern | Whistle |
+| the picture ducking at each hit, more snow in the quiet | AGC |
+| the picture fading and losing color | Drift |
+| sharper edges; softer edges | B-Type NR on Rec; on Play |
+| a ghost image | Chorus |
+| viewfinder corners and a record light | Mic |
+| black and white | Mono |
+| the clean scene showing through | Mix below 100 % |
+| a pause bar | the reels coasting to a stop |
+
+GPU Vibes draws straight to the screen from inside the MPC app, by a route Akai does not document. If the
+MPC cannot give it the GPU or a free screen layer, the switch turns itself off and the film strips return. A
+fault in the drawing code can take the MPC app down with it, so save your project before you switch it on.
+An empty file named `vhs_vibes_gpu.off` in the plugin's folder keeps it off.
+
 ## 🗃 ＴＡＰＥＳ　ＩＮ　ＴＨＥ　ＢＯＸ
 
 Fifty-four programs. The labels are handwritten.
@@ -402,10 +459,12 @@ Fifty-four programs. The labels are handwritten.
 - The neon grid on the page sticker rolls with the reels.
 - The sun glows with the output level.
 - With Visual Vibes on, the picture shows the sound (see the DECK page above).
+- With GPU Vibes on, the MPC's GPU draws the whole picture live, in one of three looks.
 
 These are driven by seven extra read-only parameters, Reel, Level, Snow, Head, Streak, Grid
 and Haze, which the plugin updates up to 20 times a second. They are not settings, cannot be
 automated and are best left alone. The Animation switch on the DECK page turns them all off.
+An eighth, Screen Tag, tells open instances apart while GPU Vibes is on; the plugin sets it itself.
 
 ## 📝 ＮＯＴＥＳ　ＦＲＯＭ　ＴＨＥ　ＢＡＣＫ　ＯＦ　ＴＨＥ　ＢＯＸ
 
@@ -420,7 +479,7 @@ automated and are best left alone. The Animation switch on the DECK page turns t
 - Choosing a program fades the sound out, starts the new tape and fades it in.
 - Projects made with an older version load with every setting in place; those from 1.3 to 1.7 sound as they
   did, apart from the changes to HQ, Whistle and B-Type NR below. Scrape, Whistle, B-Type NR, Sat Type,
-  Azimuth, Visual Vibes and Hysteresis rest at 0, off or Simple, a project saved before 1.6 opens with Mic
+  Azimuth, Visual Vibes, GPU Vibes and Hysteresis rest at 0, off or Simple, a project saved before 1.6 opens with Mic
   Model and AGC Model on Simple, and the newer programs come after the older ones so every older one keeps
   its number.
 - Since 1.8 the clipper on B-Type NR's side chain is a diode curve with its own knob, NR Clipper. A project
@@ -512,7 +571,8 @@ automated and are best left alone. The Animation switch on the DECK page turns t
 - Mix below 100 %: the dry signal is delayed to line up with the tape path. With the wobbles
   off the blend is clean; with them on, dry and wet drift against each other and it sounds
   like a chorus. That is the nature of mixing a wobbling signal with a steady one.
-- The pictures in `docs/` are mock-ups drawn by the skin script, not photos of an MPC.
+- The pictures in `docs/` are mock-ups drawn by the skin script, not photos of an MPC. `docs/gpu_vibes.png`
+  shows the plugin's own shaders running on a computer.
 
 ## ⏪ ＲＥＷＩＮＤ　巻き戻し
 
@@ -537,6 +597,12 @@ and maths that would be a library call on the 32-bit MPCs (fmax, tanh, sin per s
 kept out of the per-sample code. HQ doubles the sample rate around the distorting stages
 with a pair of small half-band filters (five allpass sections each way). `tools/hysteresis/` holds the
 offline simulation and the table generator behind Hysteresis, and its specification, `HYSTERESIS_SPEC.md`.
+
+GPU Vibes is three headers in `src/`: `vv_vibes.h` turns the settings and the sound into what the picture
+shows, `vv_gpu.h` holds the shaders and draws four passes of OpenGL ES 3 at 332 x 182, and `vv_screen.h`
+runs the drawing thread and puts the picture on a spare screen layer over a black canvas in the skin. The
+audio thread only hands over a few values and a short ring of its output. The page words the GPU draws are
+in `Content/gpu_titles.bin`, which the skin script writes.
 
 **Skin.** The interface is a hand-made skin: a hot pink cassette with the reel window and two
 stickers along the top and the controls on a dark face label, in two rows of eight. The
@@ -563,13 +629,14 @@ read-outs under the knobs are live text (Nexa).
 bash "plugins/VHS Vibes/tests/run.sh"
 ```
 
-Builds eleven small programs and runs them on the computer: `host_test` (what the plugin tells
+Builds twelve small programs and runs them on the computer: `host_test` (what the plugin tells
 the host and when), `mix_test`, `v14_test` (everything that changed in 1.4), `nr_test` (the noise reduction
 against the chip makers' figures), `tape_test` (Sat Type = VHS against the figures it is built to), `v152_test`
 (everything that changed in 1.5.2: resets at any block size, Q-Links across every switch, cut-short
 states), `mic_test` (the four Mic Types against the figures they are built from, and the Simple ones against their old curves), `agc_test` (the Modeled AGC against the figures it is built to, and the Simple one unchanged), `hq_test` (HQ's
-aliasing, harmonic levels and clicks), `deck_test` and
-`levels_test` (measurements of each stage to read through). The first nine end in
+aliasing, harmonic levels and clicks), `stereo_test` (a quiet channel beside one that clips, and blocks of
+nonsense from the host), `deck_test` and
+`levels_test` (measurements of each stage to read through). The first ten end in
 PASS or FAIL. Then `hifi_test` (Sat Type = Hi-Fi against the chips' figures, and a state saved by 1.6.0, which
 the same test built against the 1.6.0 source from git writes), `visual_test` (Visual Vibes and its meters, and
 that the sound never changes with them) and `azimuth_test` (Azimuth against the loss formula, and older states
