@@ -221,9 +221,12 @@ wrong mode without any other sign.
 // time, the plugin does work on a thread of its own, and that line is its cost. The wall-clock line
 // includes everything on the core; a large gap to the others means the core is shared.
 // MPC_OPT_SILENT=1 feeds silence in place of noise: the idle scenario of an effect.
+// MPC_OPT_BLOCK=32 runs blocks of 32 frames in place of 128 (1 to 512). Work done once per block weighs
+// four times as much there. The 200 warm-up blocks are then a quarter as long, so run more blocks.
 // The harness sets flush-to-zero on arm32, as the 32-bit MPC host does; MPC_OPT_FZ=0 leaves it off.
 // It hands the plugin the same buffers for input and output, as the MPC host does; MPC_OPT_INPLACE=0
 // gives it separate ones.
+// MPC_OPT_MAPS=<file> saves where the system loaded the plugin and the libraries (for profile.sh).
 // A plugin that is not one SDK source file: compile this file without SRC and link the plugin's own
 // objects (see SKILL.md, "Ports"). -DMPC_OPT_ABI='"<its VST2 header>"' uses the plugin's header;
 // without it the harness uses its own vst2_min.h.
@@ -335,7 +338,18 @@ static void report(const char* what, std::vector<int64_t>& ns, int Warm, int Blo
 
 int main(int argc, char** argv)
 {
-    enum { N = 128, Warm = 200 };
+    enum { MaxN = 512, Warm = 200 };
+    const char* blockEnv = getenv("MPC_OPT_BLOCK");
+    const int N = blockEnv != nullptr && blockEnv[0] != 0 ? atoi(blockEnv) : 128;
+    if (N < 1 || N > MaxN) { std::fprintf(stderr, "MPC_OPT_BLOCK must be 1 to %d frames\n", (int)MaxN); return 2; }
+    if (const char* mapsPath = getenv("MPC_OPT_MAPS"))
+        if (FILE* in = std::fopen("/proc/self/maps", "r"))
+        {
+            FILE* out = std::fopen(mapsPath, "w");
+            for (int c; out != nullptr && (c = std::fgetc(in)) != EOF;) std::fputc(c, out);
+            if (out != nullptr) std::fclose(out);
+            std::fclose(in);
+        }
     hostFpuMode();
     AEffect* e = VSTPluginMain((audioMasterCallback)hostCb);
     hostTime.sampleRate = 44100.0; hostTime.tempo = 120.0; hostTime.tsNum = 4; hostTime.tsDen = 4;
@@ -417,7 +431,7 @@ int main(int argc, char** argv)
     if ((e->flags & (1 << 8)) != 0 && !notes)
         std::fprintf(stderr, "this is an instrument and the events hold no notes: the run measures silence\n");
 
-    static float L[N], R[N], oL[N], oR[N];
+    static float L[MaxN], R[MaxN], oL[MaxN], oR[MaxN];
     float* in[2] = { L, R };
     float* out[2] = { inplace ? L : oL, inplace ? R : oR };
     std::vector<int64_t> cpu(Blocks), wall(Blocks), proc(Blocks);
@@ -644,7 +658,8 @@ struct BlockLog                                   // a member of the plugin, so 
   table with linear interpolation took 45 cycles per four-lane vector, and a rational tanh with a
   reciprocal estimate took 34 (device).
 - **Keep an exactly linear region if the curve has one.** If most frames fall where a saturator is a
-  straight line, test once per vector and skip the curve.
+  straight line, test once per vector and skip the curve. The test may choose only the speed, never
+  the result (section 5).
 - **Start an iterative solve from the previous frame's answer.** Audio moves smoothly, so two Newton
   steps usually suffice. Cap the step count so the cost is bounded.
 - **Integer divide is one instruction.** With the SDK's `-mcpu=cortex_a17`, `a / b` on `int` compiled
@@ -655,6 +670,19 @@ struct BlockLog                                   // a member of the plugin, so 
 
 - **Two channels are two lanes.** Treat a stereo frame as one vector everywhere. Running a mono path
   twice is the slowest way to process stereo.
+- **A test shared by both lanes may choose only the speed, never the result.** One branch for the
+  whole vector (is any lane past the clip point, is all of it on the straight part of the curve) is
+  cheap, but each lane must still get exactly what it would get alone. On the slow path, take the
+  clipped value only in the lanes that crossed (`vbslq_f32` with each lane's own compare) and keep
+  every lane's history up to date. Where the fast path is taken it must give the slow path's bits,
+  also while coefficients move. Otherwise one channel's level changes the other's sound. In two
+  plugins this happened: a limiter replaced both lanes with its clipped value when one lane clipped,
+  and a solver's fast path rebuilt its history from the current coefficients where the slow path kept
+  the saved values, so the two parted while a control moved. The "uneven channels" phase of
+  `render.cpp` drives one channel hard while the other stays quiet, so `bitcheck.sh` catches such a
+  leak when a change brings it in. It cannot see one that was there before: to test that, render
+  twice with only one input changed and compare the other output, with any intended linking (a mono
+  switch, a linked compressor) off.
 - **Fill four lanes when the work is there** (two channels times two samples, for example in
   oversampled code). This halves the instructions, though the arithmetic is no faster per lane: a
   four-lane float operation runs as two halves. A two-lane add or multiply can start every cycle, a
@@ -891,6 +919,43 @@ are documented or inferred, and the costs in section 1 apply per voice.
 - **Link-time optimization changes inlining decisions.** Recheck the hot paths after turning it on or
   off.
 
+### When the compiler runs out of registers
+
+A step that solves a circuit, a large filter or a feedback network can hold 60 values or more at once,
+against 32 d registers (16 q). The compiler then spends its instructions moving values in and out of
+memory. Writing that one step in assembly, with the registers chosen by hand, can halve it.
+
+- **Spot it.** Sort the hot step's instructions into arithmetic and the rest (loads, stores, moves,
+  address math). In one plugin's two solvers a step was about 480 instructions, perhaps half of them
+  arithmetic, and about 1770, of which 620 were arithmetic (counted).
+- **Try C++ first.** Put two like calculations in one four-lane vector, keep the state in a ring
+  instead of shifting it along, hold coefficients in the order the step uses them, and copy what the
+  step needs into locals. The first solver fell from 480 to 350 instructions a step that way. The same
+  step in assembly took 216, and the mode went from 1824 to about 1270 per frame (counted). The second,
+  restructured and in assembly together, fell from 7608 to 2571 (counted).
+- **Expect less in time than in counts.** Much of what goes is loads, which the processor can run beside
+  arithmetic (section 2). No such step has been timed on a device yet: time yours before you promise
+  a figure.
+- **Write one step, for arm32 only.** Put it in a header as inline assembly behind `#if defined(__arm__)`,
+  and keep the C++ for the 64-bit models, for the desktop, and as the version to check against. Add a
+  compile switch that turns the assembly off.
+- **Lay out the coefficients in order of use** and load them in runs with `vldm` through one moving
+  pointer. Guard every offset the assembly relies on with `static_assert(offsetof(...))`.
+- **Keep the bits.** Use the instruction the compiler used for each operation: `vmla.f32` rounds twice,
+  `vfma.f32` once (section 5). Name every register written in the clobber list, with `"cc"` and
+  `"memory"`.
+- **Count the rare branches before you leave them in C++.** In one solver a case that looked rare ran often
+  at the start of a loud sound, and going back to C++ for it brought the worst block to 81 %
+  of a core; in assembly too, the block took 44 % (counted).
+- **Prove it on arm32.** Build once with the assembly and once with the switch off, render many settings
+  with both under the emulator, and compare every byte. Count that each path was reached. Change one
+  instruction on purpose and see the check fail.
+- **For a long step, write a generator.** Sources with named registers and a small register allocator
+  that writes the header beat allocating 300 instructions by hand, and make the next change possible.
+  Keep the generator in the project.
+- **The price is upkeep.** Every later change to that arithmetic has to be made twice. Say so in the
+  code, and freeze the algorithm first.
+
 ## 11. Denormals and the FPU mode
 
 - **NEON arithmetic always flushes denormals to zero** on 32-bit ARM, whatever the mode bit says
@@ -945,8 +1010,13 @@ are documented or inferred, and the costs in section 1 apply per voice.
   mode explicitly.
 - **Expect small differences across platforms.** The device fuses a scalar `a * b + c` into one
   rounding (compiled); an x86-64 baseline build used a separate multiply and add (compiled). The C
-  library's `sinf`, `expf` and so on differ. NEON code may have a different fallback on the desktop.
-  Flush mode differs unless the framework or your own code sets it on both. Compare against a tolerance.
+  library's `sinf`, `expf` and so on differ, and an SDK release mixes two: zig puts its own `sinf`,
+  `cosf`, `tanf`, `expf`, `logf` and their doubles into the library of nearly every plugin, while
+  `tanhf`, `atanf`, `atan2f`, `asinf`, `cbrtf`, `hypotf`, `powf` and theirs come from the MPC
+  (compiled, zig 0.17.1). `nm -D <plugin>.so` lists what a build takes from the MPC. With inputs of
+  -10 to 10, `tanhf` differed between the two in the last digit on 4 % and `powf` on none (counted).
+  NEON code may have a different fallback on the desktop. Flush mode differs unless the framework or
+  your own code sets it on both. Compare against a tolerance.
 
 ## 12. Oversampling
 
@@ -1072,7 +1142,7 @@ effect's builds repeated to within 0.1 points at the 99th percentile and under 1
 (device).
 
 The harness in section 2 is the same kind of test for use while you work, since it builds from source
-and also serves the instruction counts: copy the one static file to the device and run it on one core
+and also serves the instruction counts: copy the static file to the device and run it on one core
 with the number of parameters to randomize per block.
 
 ```
@@ -1081,9 +1151,9 @@ taskset 4 ./drive 4        # four random parameters per block
 MPC_OPT_EVENTS=/tmp/mode.txt taskset 4 ./drive 0     # steady state with a mode held on
 ```
 
-It prints two lines, each with the mean, the 99th percentile and the worst block as percent of a
-128-frame block: one timed with the thread's own CPU clock, as the Open MPC bench does, and one with
-the wall clock. Run old and new builds alternately (section 2).
+It prints three lines, each with the mean, the 99th percentile and the worst block as percent of a
+block (128 frames, or the size set in `MPC_OPT_BLOCK`): one timed with the thread's own CPU clock, as
+the Open MPC bench does, one with the CPU time of the whole process, and one with the wall clock. Run old and new builds alternately (section 2).
 
 **Read the thread CPU time.** The MPC app keeps running beside the harness, and its threads preempt
 an ordinary-priority process on the cores they use. The thread clock leaves that out; the wall clock
@@ -1102,7 +1172,7 @@ and 3 were the busy ones and core 0 had the worst single blocks (device). A plug
 thread of its own adds to the gap, since pinning the harness puts that thread on the same core: one
 effect plugin read 7.9 % at the 99th percentile by the thread clock and 19 % by the wall clock in
 steady state (device). So judge a change by the thread CPU time, pin to one core so the comparison is
-like for like, and treat a large gap between the two lines as a sign that the core is shared. The
+like for like, and treat a large gap between the thread and wall-clock lines as a sign that the core is shared. The
 worst block still varies from run to run, so compare several runs. About that kind of test:
 
 - **Switching cost dominates.** Every mode switch flips many times a second, and each flip lands on the
@@ -1165,6 +1235,7 @@ micro-benchmark did not cover; and everything about the 64-bit models' hardware.
 - [ ] No `double` or library math calls in the frame loop, checked in the assembly, along with spills,
       stack reloads of member addresses and per-frame float tests.
 - [ ] Stereo processed as one vector.
+- [ ] A test shared by both lanes changes only the speed: each lane's output is what it would be alone.
 - [ ] NEON code has a portable fallback and passes the host simulator test.
 - [ ] Steady-state data touched per block fits in about 24 KB.
 - [ ] No table rebuild or stage start-up inside a single block; optional stages cost nothing when off.

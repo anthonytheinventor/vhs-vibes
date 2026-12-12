@@ -5,11 +5,14 @@
 # not, measures how large the difference is. It builds render.cpp around each source as a static
 # arm32 program (the same build as count.sh), runs both under qemu-arm and compares the output files
 # byte for byte. The run visits every program, seven block sizes, random parameters, every parameter
-# at once, settled random settings, short bursts and bad input, and plays notes into an instrument. It
+# at once, settled random settings, short bursts, one channel loud and the other quiet, and bad input,
+# and plays notes into an instrument. It
 # then does the same for arm64 when qemu-aarch64 is installed (BITCHECK_ARM64=0 leaves that out).
 #   old-plugin.cpp   the untouched copy of the source kept in step 1 (its folder holds its headers)
 #   new-plugin.cpp   the changed source
-# Exit code 0 = identical on every target run, 1 = a difference, 2 = could not run or not repeatable.
+# Exit code 0 = identical on every target run, 1 = a difference, 2 = could not run or not repeatable,
+# 3 = the audio is identical, but the read-outs and saved state were not compared, so the check is
+# incomplete.
 # Control: the old build is run twice first. If its two outputs differ, the plugin does not repeat
 # itself (a parameter debounced against the clock, a thread, uninitialized memory), no comparison
 # means anything, and the script stops with exit code 2. Find the cause, or leave the parameter out
@@ -30,6 +33,11 @@
 # Whatever differs between the two runs of the old build is left out of that comparison and named:
 # a parameter (a meter the plugin updates from a timer, say), the saved state when it holds such a
 # value, or the program names. The sound after a state is loaded back is compared either way.
+# With a copy of the MPC's C library on this computer (getlib.sh, or MPC_OPT_LIB=<folder>) the arm32
+# half builds both sources as the SDK builds a release and runs them with that library. Without it
+# the programs carry their own math functions, some of which round differently from the MPC's, so a
+# change that replaces tanhf, atan2f and the like with other code is not proven (SKILL.md, step 6).
+# The arm64 half always carries its own.
 # IDENTICAL means the float samples the plugin handed the host are the same. Where the engine works
 # in 16-bit integers inside, that is the precision the proof has.
 # Data files the plugin loads (banks, tables, samples) must be where it looks for them: the programs
@@ -39,12 +47,15 @@
 # RENDER_OLD and RENDER_NEW; the first three arguments are then not used (give - for each).
 # Needs: zig (or ZIG="python3 -m ziglang"), qemu-arm, cmp. Linux or WSL.
 set -uo pipefail
-[ $# -ge 3 ] || { sed -n '2,40p' "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n '2,48p' "$0"; exit 2; }
 SDK=$1; OLD=$2; NEW=$3; OUT=${4:-mpc-opt-out}
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/mpclib.sh"
+find_lib
+[ -z "${RENDER_OLD:-}${RENDER_NEW:-}" ] || LIB=   # programs built elsewhere are run as they are
 ZIG=${ZIG:-zig}
 mkdir -p "$OUT/bits"
-RESULT=0
+RESULT=0; INCOMPLETE=no
 measure() {  # target, file a, file b, where to save the table
   local OD; OD="$OUT/bits/outdiff-$(cksum < "$HERE/outdiff.cpp" | cut -d' ' -f1)"   # built once per version of its source
   if [ -x "$OD" ] || $ZIG c++ -O2 -std=c++17 "$HERE/outdiff.cpp" -o "$OD"; then
@@ -53,22 +64,25 @@ measure() {  # target, file a, file b, where to save the table
     echo "  could not build outdiff.cpp, so the difference was not measured"
   fi
 }
-run_target() {  # name, zig target, extra flags, emulator
-  local T=$1 TRIPLE=$2 FLAGS=$3 EMU=$4 W TEXT=none
+run_target() {  # name, zig target, extra flags, yes = build and run with the MPC's library, emulator and its arguments
+  local T=$1 TRIPLE=$2 FLAGS=$3 PAIR=$4 W TEXT=none; shift 4
+  local EMU=("$@")
   for W in old new; do
     local SRC=$OLD PRE=${RENDER_OLD:-}
     [ "$W" = new ] && { SRC=$NEW; PRE=${RENDER_NEW:-}; }
     if [ -n "$PRE" ]; then
       cp "$PRE" "$OUT/bits/render-$T-$W" || { echo "$T: cannot copy $PRE"; RESULT=2; return; }
+    elif [ "$PAIR" = yes ]; then
+      build_pair "$SDK" "$SRC" "$HERE/render.cpp" "$OUT/bits/render-$T-$W" || { echo "$T: build of the $W source failed"; RESULT=2; return; }
     else
       $ZIG c++ -O2 -std=c++17 -pthread -target "$TRIPLE" $FLAGS -static \
         -I"$SDK/framework" -I"$(dirname "$SRC")" "-DSRC=\"$(basename "$SRC")\"" "$HERE/render.cpp" \
         -o "$OUT/bits/render-$T-$W" || { echo "$T: build of the $W source failed"; RESULT=2; return; }
     fi
-    $EMU "$OUT/bits/render-$T-$W" "$OUT/bits/$T-$W.bin" > "$OUT/bits/$T-$W.log" \
+    "${EMU[@]}" "$OUT/bits/render-$T-$W" "$OUT/bits/$T-$W.bin" > "$OUT/bits/$T-$W.log" \
       || { echo "$T: run of the $W build failed"; RESULT=2; return; }
     if [ "$W" = old ]; then
-      $EMU "$OUT/bits/render-$T-old" "$OUT/bits/$T-old2.bin" > /dev/null \
+      "${EMU[@]}" "$OUT/bits/render-$T-old" "$OUT/bits/$T-old2.bin" > /dev/null \
         || { echo "$T: second run of the old build failed"; RESULT=2; return; }
       if ! cmp -s "$OUT/bits/$T-old.bin" "$OUT/bits/$T-old2.bin"; then
         echo "$T: NOT REPEATABLE: two runs of the old build differ, so no comparison means anything"
@@ -102,6 +116,7 @@ run_target() {  # name, zig target, extra flags, emulator
     measure "$T" "$OUT/bits/$T-old.bin" "$OUT/bits/$T-new.bin" "$OUT/bits/$T-diff.txt"
     [ "$RESULT" = 2 ] || RESULT=1
   fi
+  case "$TEXT" in none|unstable) INCOMPLETE=yes ;; esac
   case "$TEXT" in
     none) echo "$T: read-outs and saved state not compared (these render programs do not write them)" ;;
     unstable) echo "$T: read-outs and saved state not compared (two runs of the old build wrote a different number of lines)" ;;
@@ -128,14 +143,23 @@ run_target() {  # name, zig target, extra flags, emulator
        fi ;;
   esac
 }
-run_target arm32 arm-linux-musleabihf "-mcpu=cortex_a17" "${BITCHECK_EMU:-qemu-arm}"
+if [ -n "$LIB" ]; then
+  echo "arm32: built as a release and run with the MPC's library ($LIB)"
+  run_target arm32 - "" yes "${BITCHECK_EMU:-qemu-arm}" -cpu cortex-a15 -L "$LIB"
+else
+  run_target arm32 arm-linux-musleabihf "-mcpu=cortex_a17" no "${BITCHECK_EMU:-qemu-arm}"
+fi
 if [ -n "${RENDER_OLD:-}${RENDER_NEW:-}" ]; then
   echo "arm64: skipped (prebuilt programs were given)"
 elif [ "${BITCHECK_ARM64:-1}" = 0 ]; then
   echo "arm64: skipped (BITCHECK_ARM64=0)"
 elif command -v qemu-aarch64 > /dev/null; then
-  run_target arm64 aarch64-linux-musl "" qemu-aarch64
+  run_target arm64 aarch64-linux-musl "" no qemu-aarch64
 else
   echo "arm64: skipped (qemu-aarch64 not installed)"
+fi
+if [ "$RESULT" = 0 ] && [ "$INCOMPLETE" = yes ]; then
+  echo "INCOMPLETE: the audio is identical, but the read-outs and saved state were not compared"
+  RESULT=3
 fi
 exit "$RESULT"
